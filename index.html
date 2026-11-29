@@ -759,7 +759,7 @@ function parseChordName(tok) {
 }
 // Nashville numbers (1 4 5, 6m, b7sus13, 5add2/7: counted from the key's major scale) and Roman numerals with any
 // chord type (ii11, bVIIsus13, Imaj9/iii) become chord names in the current key, so they follow the Key too
-const NASH_RE = /^([b#]?)([1-7])(?![0-9])(.*?)(?:\/([b#]?)([1-7]))?$/;
+const NASH_RE = /^([b#]?)([1-7])(.*?)(?:\/([b#]?)([1-7]))?$/; // 57 = 5 with a 7th (no degree is above 7)
 const ROMAN_ANY = /^([b#]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(.*?)(?:\/([b#]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i|[1-7]))?$/;
 function degreeToName(tok) {
   const spell = (acc, rel) => { const pc = mod(S.key + rel, 12); return acc === "b" ? FLAT[pc] : acc === "#" ? SHARP[pc] : pcName(pc); };
@@ -782,6 +782,10 @@ function parseProg(text) {
   for (const tok of text.match(/\[[^\]]*\]|[^\s|,→]+/g) || []) {
     if (tok[0] === "[") { label = tok.slice(1, -1).trim() || null; continue; }
     if (/^[-–—>]+$/.test(tok)) continue; // "->" and dashes between chords
+    if (tok === "%" || tok === "./." ) { // chart repeat sign: the chord before, again
+      if (steps.length) { steps.push({ chord: steps[steps.length - 1].chord, label }); label = null; } else bad.push(tok);
+      continue;
+    }
     const chord = parseChord(tok);
     if (chord) { steps.push({ chord, label }); label = null; } else bad.push(tok);
   }
