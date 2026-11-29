@@ -720,6 +720,8 @@ const inChordScale = n => SCALES[S.scale].chord.includes(mod(n - S.key, 12));
 // A chord token may carry an exact voicing from an MPC progression: "Cmin9@48.58.62.63.67"
 function parseChord(tok) {
   let voicing = null;
+  // Raised digits from charts (5⁷, Δ⁹) read as plain ones
+  tok = tok.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, c => "0123456789"["⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c)]);
   tok = tok.replace(/♯/g, "#").replace(/♭/g, "b").replace(/@([\d.]+)$/, (_, v) => {
     voicing = v.split(".").filter(Boolean).map(Number).filter(n => n >= 0 && n < 128).sort((a, b) => a - b); return ""; });
   const c = parseChordName(tok);
