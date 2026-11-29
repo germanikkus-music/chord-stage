@@ -177,6 +177,8 @@ Chord Stage can use a Roland Aerophone mini (or another wind controller) for the
 2. Turn the Aerophone's own speaker down so only Chord Stage sounds.
 3. Choose **Horn** at the start, then pick a voice under **Horn sound**: Recorder, Flute, Clarinet, Trumpet, Violin, Saw lead, Wind synth, Wind pad, or Same as Sound. Breath sets the volume of every horn sound. Trumpet, Saw lead and Wind synth also get brighter the harder you blow, and Wind synth has the resonant filter sweep of classic breath synths. Use **Octave up/down** if it sits too high or low.
 
+**Flutter** (Horn) adds flutter-tonguing, the fast fluttering buzz a player makes rolling an R into the horn: **Light** or **Heavy**. It works on every horn sound (not on Same as Sound) and on the chords the horn plays. **Chord roll** (Horn) rolls the chords the horn plays (One note = one chord, or Root moves + plays chords) from the bottom note up, like the piano's Strum: Light, Medium, Slow roll or Harp. Both are saved with each song.
+
 When the Aerophone is connected, the on-screen keyboard switches to **Aerophone fingering** diagrams, which follow Roland's AE-01 chart. There's a button to switch back, and one on the keyboard to switch over by hand.
 - **Now:** the notes of the chord that's playing, each drawn as a fingering. The root has a green border.
 - **Next:** the next chord's notes, dimmed.

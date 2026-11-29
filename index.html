@@ -374,6 +374,10 @@
   <div class="ctl horn-only"><label>Octave</label><span class="pair"><select id="windOct"><option value="-12">Octave down</option><option value="0">As played</option><option value="12">Octave up</option></select></span></div>
   <div class="ctl horn-only"><label>Chords</label><span class="pair"><select id="windChords" title="Blowing the next chord's root note moves the progression on"><option value="silent">Root moves chords (silent)</option><option value="play">Root moves + plays chords</option><option value="fingers">One note = one chord (C = key)</option><option value="off">Melody only</option></select>
     <button id="windTune" title="Click, then finger C on the Aerophone and blow. Fixes an instrument whose transpose is set off C.">Tune</button></span></div>
+  <div class="ctl horn-only"><label>Flutter</label><select id="windFlutter" title="Flutter-tongue: a fast flutter on the horn sound, like a player rolling an R into the horn">
+    <option value="off">Off</option><option value="light">Light</option><option value="heavy">Heavy</option></select></div>
+  <div class="ctl horn-only"><label>Chord roll</label><select id="windStrum" title="Roll the chords the horn plays (One note = one chord, or Root moves + plays chords) from the bottom note up, like the piano's Strum">
+    <option value="0">Off</option><option value="18">Light</option><option value="40">Medium</option><option value="80">Slow roll</option><option value="140">Harp</option></select></div>
   <div class="ctl piano-only"><label>Strum</label><select id="strum" title="Roll each chord from the bottom note up"><option value="0">Off</option><option value="18">Light</option><option value="40">Medium</option><option value="80">Slow roll</option><option value="140">Harp</option></select></div>
   <div class="ctl piano-only"><label>Arp</label><span class="pair"><select id="arp" title="Chords play one note at a time, in time with the Tempo"><option value="off">Off</option><option value="up">Up</option><option value="down">Down</option><option value="updown">Up &amp; down</option><option value="random">Random</option></select>
     <select id="arpRate"><option value="2">1/8</option><option value="3">1/8 triplet</option><option value="4">1/16</option></select>
@@ -594,7 +598,7 @@ const DETECT = QUALITY.concat([
 const mod = (n, m) => ((n % m) + m) % m;
 const sameSet = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-const DEFAULTS = { defaultForm: "Main x2, Bridge, Main -2, Main", follow: "play", theme: "neon", skinDim: 0.35, skinGlass: 0.6, skinFit: "cover", key: 0, scale: "major", sound: "epiano", lowerMode: "chords", upperMode: "melody",
+const DEFAULTS = { windFlutter: "off", windStrum: 0, defaultForm: "Main x2, Bridge, Main -2, Main", follow: "play", theme: "neon", skinDim: 0.35, skinGlass: 0.6, skinFit: "cover", key: 0, scale: "major", sound: "epiano", lowerMode: "chords", upperMode: "melody",
   split: 60, sevenths: false, bass: true, out: "", internal: true, setlist: [], song: -1, prog: "",
   bassSplit: 0, bassSound: "piano", bassStyle: "single", sloppy: false,
   windSound: "recorder", windOct: 0, windCal: 0, windChords: "silent", inst: "piano",
@@ -807,7 +811,7 @@ function nameNotes(notes) {
 }
 
 // ---------- Sound ----------
-let ctx, master, tone, wet, comp, windBus, windNoise;
+let ctx, master, tone, wet, comp, windBus, windNoise, flutter;
 const SOUNDS = {
   epiano:  { name: "Electric piano" }, piano: { name: "Soft piano" }, pad: { name: "Warm pad" },
   organ:   { name: "Organ" }, strings: { name: "Strings" }, synth: { name: "Synth keys" },
@@ -828,18 +832,29 @@ function initAudio() {
   comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
   const verb = ctx.createConvolver(); verb.buffer = impulse(2.6);
   wet = ctx.createGain();
-  windBus = ctx.createGain(); windBus.connect(master);
+  windBus = ctx.createGain();
+  // Flutter-tongue: a fast tremolo on everything the horn plays (Off / Light / Heavy)
+  flutter = { g: ctx.createGain(), lfo: ctx.createOscillator(), depth: ctx.createGain() };
+  flutter.lfo.type = "triangle"; flutter.lfo.connect(flutter.depth); flutter.depth.connect(flutter.g.gain); flutter.lfo.start();
+  windBus.connect(flutter.g); flutter.g.connect(master);
   windNoise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   windNoise.getChannelData(0).forEach((_, i, d) => d[i] = Math.random() * 2 - 1);
   master.connect(tone); tone.connect(comp); tone.connect(verb); verb.connect(wet); wet.connect(comp);
   comp.connect(ctx.destination);
-  applyMix();
+  applyMix(); applyFlutter();
 }
 function impulse(sec) {
   const len = ctx.sampleRate * sec, b = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let c = 0; c < 2; c++) { const d = b.getChannelData(c);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
   return b;
+}
+function applyFlutter() {
+  if (!ctx || !flutter) return;
+  const set = { off: [0, 0], light: [17, 0.32], heavy: [24, 0.6] }[S.windFlutter] || [0, 0], t = ctx.currentTime;
+  flutter.lfo.frequency.setTargetAtTime(set[0] || 1, t, 0.02);
+  flutter.depth.gain.setTargetAtTime(set[1] / 2, t, 0.02);
+  flutter.g.gain.setTargetAtTime(1 - set[1] / 2, t, 0.02);
 }
 function applyMix() {
   if (!ctx) return;
@@ -1025,13 +1040,13 @@ function press(id, notes, vel, chord, tile, fromProgPad) {
   if (S.arp !== "off" && chord && notes.length > 1 && "kpm".includes(id[0])) {
     held.set(id, { notes: [], chord, tile, arpNotes: notes });
     arpStart(id, notes, vel);
-  } else if (+S.strum && chord && notes.length > 1) {
+  } else if (+(id === "w" ? S.windStrum : S.strum) && chord && notes.length > 1) {
     // Strum: roll the chord from the bottom up, like a classical pianist's rolled chord
     const h = { notes: [], chord, tile, timers: [] };
     held.set(id, h);
     notes.slice().sort((a, b) => a - b).forEach((n, i) => {
       if (!i) { h.notes.push(n); return outOn(n, vel); }
-      h.timers.push(setTimeout(() => { if (held.get(id) !== h) return; h.notes.push(n); outOn(n, Math.max(1, vel - i * 3)); }, i * S.strum));
+      h.timers.push(setTimeout(() => { if (held.get(id) !== h) return; h.notes.push(n); outOn(n, Math.max(1, vel - i * 3)); }, i * +(id === "w" ? S.windStrum : S.strum)));
     });
   } else {
     held.set(id, { notes, chord, tile });
@@ -1354,7 +1369,9 @@ function fingerFor(chord) {
   const rel = mod(chord.rootPc - S.key, 12), d = SCALES[S.scale].chord.indexOf(rel);
   return d >= 0 ? NATS[d] : rel;
 }
+let fcRollTimers = [];
 function fcStop(t = 0.04) {
+  fcRollTimers.forEach(clearTimeout); fcRollTimers = [];
   fcVoices.forEach(v => v.stop(t)); fcVoices = [];
   if (midiOut) fcNotes.forEach(m => midiOut.send([0x82, m, 0])); fcNotes = [];
 }
@@ -1374,7 +1391,12 @@ function fingerChordDown(n, vel) {
     if (ctx && S.internal) {
       if (!windBreath) windBus.gain.setTargetAtTime(1, ctx.currentTime, 0.01);
       const kind = S.windSound === "keys" ? S.sound : S.windSound;
-      fcVoices = notes.map(m => makeVoice(m, Math.round(vel * 0.6), kind));
+      const roll = +S.windStrum || 0, sorted = notes.slice().sort((a, b) => a - b);
+      fcVoices = [];
+      sorted.forEach((m, i) => {
+        if (!i || !roll) return fcVoices.push(makeVoice(m, Math.round(vel * 0.6), kind));
+        fcRollTimers.push(setTimeout(() => { if (windNote === n) fcVoices.push(makeVoice(m, Math.round(vel * 0.6), kind)); }, i * roll));
+      });
     }
     if (midiOut) notes.forEach(m => midiOut.send([0x92, m, vel]));
     fcNotes = notes;
@@ -1706,6 +1728,7 @@ function syncUI() {
   $("windSound").value = S.windSound; $("windOct").value = String(S.windOct || 0);
   $("arp").value = S.arp; $("arpRate").value = S.arpRate; $("arpOct").value = S.arpOct;
   $("voiceLead").checked = S.voiceLead; $("strum").value = S.strum;
+  $("windFlutter").value = S.windFlutter || "off"; $("windStrum").value = String(S.windStrum || 0); applyFlutter();
   $("sevenths").checked = S.sevenths; $("bass").checked = S.bass; $("internal").checked = S.internal;
   $("split").textContent = learnSplit ? "Press a key…" : noteName(S.split);
   $("bassSplit").textContent = learnBass ? "Press top bass key…" : S.bassSplit ? "Up to " + noteName(S.bassSplit - 1) : "Off";
@@ -1747,6 +1770,8 @@ function setup() {
   bind("sevenths", t => S.sevenths = t.checked);
   bind("arp", t => S.arp = t.value);
   bind("strum", t => S.strum = +t.value);
+  bind("windFlutter", t => { S.windFlutter = t.value; applyFlutter(); });
+  bind("windStrum", t => S.windStrum = +t.value);
   bind("voiceLead", t => { S.voiceLead = t.checked; prevUpper = null; });
   bind("arpRate", t => S.arpRate = +t.value);
   bind("arpOct", t => S.arpOct = +t.value);
@@ -2354,7 +2379,7 @@ function showBeat(pos) {
 
 // ---------- Set list ----------
 const SONG_FIELDS = ["key", "scale", "sound", "sevenths", "bass", "lowerMode", "upperMode", "split", "prog",
-  "bassSplit", "bassSound", "bassStyle", "sloppy", "follow", "form", "voiceLead", "strum", "arp", "arpRate", "arpOct",
+  "bassSplit", "bassSound", "bassStyle", "sloppy", "follow", "form", "windFlutter", "windStrum", "voiceLead", "strum", "arp", "arpRate", "arpOct",
   "beatStyle", "bpm", "beatAuto", "beatFills"];
 const songOf = () => Object.fromEntries(SONG_FIELDS.map(f => [f, S[f]]));
 const current = () => S.setlist[S.song];
