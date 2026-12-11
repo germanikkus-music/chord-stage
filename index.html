@@ -592,7 +592,7 @@ const DETECT = QUALITY.concat([
   // Neo soul colors: 11ths and 13ths (read from charts; the voicing spreads them out)
   { iv:[3,7,10,14,17], sym:"m11" }, { iv:[5,7,10,14,21], sym:"13sus4" }, { iv:[5,7,10], sym:"7sus4" },
   { iv:[4,7,10,14,21], sym:"13" }, { iv:[3,7,10,14,21], sym:"m13" }, { iv:[4,7,11,14,21], sym:"maj13" },
-  { iv:[4,7,10,14,17], sym:"11" }, { iv:[4,7,11,14,18], sym:"maj9#11" }, { iv:[3,7,10,17], sym:"m7add11" },
+  { iv:[4,7,10,14,17], sym:"11" }, { iv:[4,7,11,14,18], sym:"maj9#11" }, { iv:[3,7,10,17], sym:"m7add11" }, { iv:[3,8], sym:"m#5" },
 ]);
 
 const mod = (n, m) => ((n % m) + m) % m;
@@ -695,7 +695,7 @@ const ALIAS = { M: "", maj: "", min: "m", "-": "m", "°": "dim", o: "dim", "+": 
   "7#5": "aug7", "+7": "aug7", "m(add9)": "madd9", madd: "madd9", "add2": "add9",
   sus13: "13sus4", "13sus": "13sus4", "sus4(13)": "13sus4", "7sus": "7sus4", "9sus4": "13sus4",
   "m7(b5)": "m7b5", "m7-5": "m7b5", "m11b5": "m7b5", mi11: "m11", "-11": "m11", "-9": "m9", "-13": "m13",
-  "maj7(#11)": "maj9#11", "Δ9": "maj9", "Δ13": "maj13", "Δ7": "maj7", "ø7": "m7b5", "-7b5": "m7b5", "-6": "m6", "-Δ7": "mMaj7" };
+  "maj7(#11)": "maj9#11", "Δ9": "maj9", "Δ13": "maj13", "Δ7": "maj7", "m(maj7)": "mMaj7", "m(Δ7)": "mMaj7", "mΔ7": "mMaj7", "m+5": "m#5", "ø7": "m7b5", "-7b5": "m7b5", "-6": "m6", "-Δ7": "mMaj7" };
 const pcOf = s => mod(LETTER[s[0]] + (s[1] === "#" ? 1 : s[1] === "b" ? -1 : 0), 12);
 
 function numeral(rootPc, iv) {
@@ -767,7 +767,18 @@ function parseChordName(tok) {
 // chord type (ii11, bVIIsus13, Imaj9/iii) become chord names in the current key, so they follow the Key too
 const NASH_RE = /^([b#]?)([1-7])(.*?)(?:\/([b#]?)([1-7]))?$/; // 57 = 5 with a 7th (no degree is above 7)
 const ROMAN_ANY = /^([b#]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(.*?)(?:\/([b#]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i|[1-7]))?$/;
+const SEC_RE = /^(.+)\/([b#]?(?:VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i))$/;
 function degreeToName(tok) {
+  // Secondary function: X/Y is chord X counted from Y as if Y were home (V7/ii in C = A7)
+  const sec = tok.match(SEC_RE);
+  if (sec && ROMAN_ANY.test(sec[1].replace(/\/.*$/, ""))) {
+    const t = sec[2].match(/^([b#]?)(.*)$/), d = ROMAN.indexOf(t[2].toUpperCase());
+    const rel = t[1] ? MAJOR[d] + (t[1] === "b" ? -1 : 1) : SCALES[S.scale].chord[d];
+    const keep = [S.key, S.scale]; S.key = mod(S.key + rel, 12); S.scale = "major";
+    try { const inner = degreeToName(sec[1]) || (sec[1].match(NUM_RE) ? sec[1] : null); if (!inner) return null;
+      const c = parseChordName(inner); return c ? c.name.replace(/\s+/g, "") : null; }
+    finally { [S.key, S.scale] = keep; }
+  }
   const spell = (acc, rel) => { const pc = mod(S.key + rel, 12); return acc === "b" ? FLAT[pc] : acc === "#" ? SHARP[pc] : pcName(pc); };
   const relOf = (acc, d, scale) => acc ? MAJOR[d] + (acc === "b" ? -1 : 1) : scale ? SCALES[S.scale].chord[d] : MAJOR[d];
   const bassOf = (acc, b) => b == null ? "" : "/" + spell(acc, relOf(acc, /\d/.test(b) ? +b - 1 : ROMAN.indexOf(b.toUpperCase()), !/\d/.test(b)));
@@ -785,7 +796,8 @@ function degreeToName(tok) {
 function parseProg(text) {
   const steps = [], bad = [];
   let label = null;
-  for (const tok of text.match(/\[[^\]]*\]|[^\s|,→]+/g) || []) {
+  text = text.replace(/\b12[- ]bar[- ]blues\b/gi, "I I I I IV IV I I V IV I V"); // a name some charts use
+  for (const tok of text.match(/\[[^\]]*\]|[^\s|,→—–]+/g) || []) {
     if (tok[0] === "[") { label = tok.slice(1, -1).trim() || null; continue; }
     if (/^[-–—>]+$/.test(tok)) continue; // "->" and dashes between chords
     if (tok === "%" || tok === "./." ) { // chart repeat sign: the chord before, again
