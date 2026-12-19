@@ -1754,7 +1754,7 @@ function syncUI() {
   $("bassSplit").textContent = learnBass ? "Press top bass key…" : S.bassSplit ? "Up to " + noteName(S.bassSplit - 1) : "Off";
   $("bassOff").hidden = !S.bassSplit || learnBass;
   $("bassSound").value = S.bassSound; $("bassStyle").value = S.bassStyle;
-  $("bassSound").hidden = $("bassStyle").hidden = !S.bassSplit && !hasBars;
+  $("bassSound").hidden = $("bassStyle").hidden = false; // always there to pick, even before a bass zone is set
   $("prog").value = S.prog;
   document.querySelector(".progbox").classList.toggle("empty", !S.prog);
   $("sloppy").checked = S.sloppy; $("follow").value = S.follow || "play";
