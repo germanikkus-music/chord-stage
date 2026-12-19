@@ -368,7 +368,7 @@
   <div class="ctl piano-only"><label>Upper keys</label><select id="upperMode">
     <option value="melody">Melody (in key)</option><option value="chords">Play chords</option><option value="free">Free</option><option value="lock">Chord lock (right key only)</option></select></div>
   <div class="ctl piano-only"><label>Bass keys</label><span class="pair"><button id="bassSplit">Off</button><button id="bassOff" title="Turn bass keys off">✕</button>
-    <select id="bassSound"><option value="piano">Left hand (piano)</option><option value="guitar">Bass guitar (ch 2)</option><option value="deep">Deep bass (ch 2)</option></select>
+    <select id="bassSound"><option value="piano">Left hand (piano)</option><option value="guitar">Bass guitar (ch 2)</option><option value="deep">Deep bass (ch 2)</option><option value="808">808 sub (ch 2)</option></select>
     <select id="bassStyle"><option value="single">Single notes</option><option value="octave">Octaves</option><option value="fifth">Root + 5th</option></select></span></div>
   <div class="ctl horn-only"><label>Horn sound</label><select id="windSound"></select></div>
   <div class="ctl horn-only"><label>Octave</label><span class="pair"><select id="windOct"><option value="-12">Octave down</option><option value="0">As played</option><option value="12">Octave up</option></select></span></div>
@@ -893,6 +893,7 @@ function synthOff(note) {
 function synthKill(note) { const v = voices.get(note); if (v) { voices.delete(note); v.stop(0.02); } }
 
 let bfOwned = null;
+const BASS_KIND = { guitar: "bass", deep: "deepbass", "808": "sub808" };
 const SOFT_CLIP = (() => { const c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; c[i] = Math.tanh(1.8 * x) / Math.tanh(1.8); } return c; })();
 function makeVoice(note, vel, kind = S.sound) {
   bfOwned = null;
@@ -904,7 +905,14 @@ function makeVoice(note, vel, kind = S.sound) {
     const og = ctx.createGain(); og.gain.value = gain; o.connect(og); nodes.push(o); o.start(t); return { o, og };
   };
   let rel = 0.35 + mix.release * 1.2, env;
-  if (kind === "deepbass") {
+  if (kind === "sub808") {
+    // 808 sub: a sine that drops into the note (the "boom"), a long fading tail, and a little grit so phones hear it
+    const sat = ctx.createWaveShaper(); sat.curve = SOFT_CLIP; sat.connect(g);
+    const s = osc("sine", f, 1.25); s.og.connect(sat);
+    s.o.frequency.setValueAtTime(f * 2.2, t); s.o.frequency.exponentialRampToValueAtTime(f, t + 0.06);
+    const h = osc("sine", f * 2, 0.12); h.og.connect(sat);
+    env = [[0.003, 1], [2.4, 0.12]]; rel = 0.2 + mix.release * 0.8;
+  } else if (kind === "deepbass") {
     // Round, heavy bass: a strong fundamental, a little 2nd harmonic and soft saturation, so the low note
     // still comes through on small speakers that can't play the fundamental itself
     const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.7; lp.frequency.value = Math.min(f * 5, 1200);
@@ -1179,9 +1187,9 @@ const bassHeld = new Map();   // bass-guitar key pressed -> notes played
 const bassVoices = new Map(); // bass-guitar note -> voice
 const isBass = n => S.bassSplit > 0 && n < S.bassSplit;
 // Move the whole bass zone down by octaves until its top key sits in bass-clef range
-// (B3 for piano left hand, E3 for bass guitar)
+// (B3 for piano left hand, E3 for the bass sounds)
 function bassShift() {
-  const top = S.bassSound === "guitar" ? 52 : 59;
+  const top = S.bassSound === "piano" ? 59 : 52; // the bass sounds (guitar, deep, 808) sit an octave lower than the piano left hand
   let s = 0; while (S.bassSplit - 1 - s > top) s += 12; return s;
 }
 function bassDown(note, vel) {
@@ -1191,7 +1199,7 @@ function bassDown(note, vel) {
   if (S.bassSound === "piano") { press("b" + note, notes, vel, null); checkFree(); return; }
   bassHeld.set(note, notes);
   notes.forEach(m => {
-    if (ctx && S.internal) { const old = bassVoices.get(m); if (old) old.stop(0.02); bassVoices.set(m, makeVoice(m, vel, S.bassSound === "deep" ? "deepbass" : "bass")); }
+    if (ctx && S.internal) { const old = bassVoices.get(m); if (old) old.stop(0.02); bassVoices.set(m, makeVoice(m, vel, BASS_KIND[S.bassSound] || "bass")); }
     if (midiOut) midiOut.send([0x91, m, vel]);
   });
   render();
@@ -1224,7 +1232,7 @@ function barDown(d) {
   // The bars are always a real bass: Bass guitar, or Deep bass (also when the keyboard's bass keys play piano)
   bassHeld.set("bar" + d, notes);
   notes.forEach(m => {
-    if (ctx && S.internal) { const old = bassVoices.get(m); if (old) old.stop(0.02); bassVoices.set(m, makeVoice(m, vel, S.bassSound === "guitar" ? "bass" : "deepbass")); }
+    if (ctx && S.internal) { const old = bassVoices.get(m); if (old) old.stop(0.02); bassVoices.set(m, makeVoice(m, vel, S.bassSound === "piano" ? "deepbass" : BASS_KIND[S.bassSound] || "bass")); }
     if (midiOut) midiOut.send([0x91, m, vel]);
   });
   render();

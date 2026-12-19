@@ -91,6 +91,10 @@ Press **PAD BANK A/B** to switch the pads to bank B; bank A plays chords as befo
 
 The **MPK buttons & bank-B pads** row under the knob boxes shows the mapping. Tap an action, then press any button that sends a MIDI CC (on the MPK or another keyboard) or a bank-B pad to put it there; tap an action twice to clear it. The encoder push and Shift are free; the encoder push can be assigned. The mapping is saved in the browser, not per song. OCT −/+, ARP, LATCH, CHORDS, SCALES, NOTE REPEAT and PLUGIN/DAW only change the MPK itself and send nothing.
 
+## Bass sounds
+
+**Bass keys** (⚙ Settings › Keys setup, or the bass menus when a PopuPiano is connected) have four sounds: **Left hand (piano)**, **Bass guitar**, **Deep bass** (round and heavy) and **808 sub** (the hip-hop/trap sub: a sine that drops into the note with a "boom", a long fading tail and a touch of grit so small speakers still hear it). The three bass sounds sit an octave below the piano left hand, in the C2 range, and send MIDI on channel 2. The PopuPiano's bars use the chosen bass sound too (Deep bass when Bass keys is set to the piano).
+
 ## PopuPiano bass bars
 
 The PopuPiano's six bars on the left play **bass notes in the song's key**: bar 1 is the key's root, bar 2 the 2nd note of the scale, and so on up to bar 6, climbing like a scale (in C major: C D E F G A; in A minor: A B C D E F). They always play a real bass: **Deep bass** (a round, heavy synth bass that still comes through on small speakers), or **Bass guitar** if that's picked under **Bass keys**; the Bass keys style (single, octaves or root + 5th) applies too. They work whether or not a bass zone is set on the keyboard, and the Bass keys sound and style menus show whenever a PopuPiano is connected. For the deepest sound use **Single** notes: **Octaves** adds the note an octave up, which makes the bass sound higher. The bars send C–A on MIDI channel 2; Chord Stage recognises them by the PopuPiano's name.
