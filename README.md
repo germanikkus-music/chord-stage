@@ -9,7 +9,7 @@ A live-performance chord helper for the AKAI MPK mini Plus II (works with any MI
 - Type a progression per song (`Imaj7 vi7 ii7 V7`, `G D Em C`, `[Chorus] IV I V vi`) and the screen follows along as you play.
 - Import MPC `.progression` files (Edit set list → **+ MPC progressions**, or drop them on the page). Each becomes a song with its key and chord chart filled in, and Chord lock, Sloppy mode and pad 8 play the file's exact voicings.
 - A pulsing green key marked L on the on-screen keyboard is the key to press for the next chord. It stays close to where your left hand last played; the same note in other octaves gets a faint dashed outline.
-- Beat: drum styles in 4/4 (neo soul, boom bap, slow jam, trap, pop, funk, gospel, jazz, bossa, click) and 3/4 (slow ride + brush, jazz waltz, click) with tempo, tap tempo, fills every 4 bars and **Start on first chord**. Space starts and stops it. Each song saves its own beat. **Drums to MPC** sends the beat as General MIDI drum notes on channel 10.
+- Beat: drum styles in 4/4 (neo soul, boom bap, slow jam, trap, pop, funk, gospel, jazz, bossa, click) and 3/4 (slow ride + brush, jazz waltz, click) with tempo, tap tempo, fills every 4 bars and **Start on first note**. Space starts and stops it. Each song saves its own beat. **Drums to MPC** sends the beat as General MIDI drum notes on channel 10.
 - Set list with per-song settings; switch with ◀ ▶, arrow keys, Page Up/Down (foot pedal) or knob 8.
 - Built-in sounds, or send MIDI to MPC 3 (via the IAC Driver) or the MPK's 5-pin MIDI out.
 
@@ -48,7 +48,7 @@ A chart in G major where the verse is G (2 bars), Em (2 bars), C (2 bars), D (2 
    - names: `[Verse] G G Em Em C C D D [Chorus] C D G G`
    - numerals: `[Verse] I I vi vi IV IV V V [Chorus] IV V I I`
 3. **Chords move:** Every bar (with the beat). **Song form:** Custom… `Verse x2, Chorus x2`.
-4. Set the **Tempo** (or Tap it in along with the recording), tick **Start on first chord** if you like, and press **▶ Beat**.
+4. Set the **Tempo** (or Tap it in along with the recording), tick **Start on first note** if you like, and press **▶ Beat**.
 5. **+ Save as new song** and give it a name.
 
 With **Sloppy mode** on, one finger on each chord's root is enough (G, E, C, D here); the green key shows which one is next.
@@ -157,7 +157,7 @@ The bar shows each part, with the one you're in highlighted (and which pass, lik
 **Chords move** (right of Song form) picks what moves the progression on:
 
 - **When I play them** (the usual): play the next chord and the strip moves on.
-- **Every bar (with the beat)**, **Every 2 bars** or **Every half bar**: once the beat is running, the progression moves by itself on the bar line, so you can strike each chord as often and in whatever rhythm you like (C C, C C, C C, C C in a 12-bar blues). Up next shows **This bar** and the key for it; the green key always plays the chord for the bar you're in. The change comes a moment before the downbeat, so a strike landing just early still gets the new chord. With **Start on first chord**, the drums and the progression start together on your first chord. Stop the beat and it's back to moving when you play. Saved with each song.
+- **Every bar (with the beat)**, **Every 2 bars** or **Every half bar**: once the beat is running, the progression moves by itself on the bar line, so you can strike each chord as often and in whatever rhythm you like (C C, C C, C C, C C in a 12-bar blues). Up next shows **This bar** and the key for it; the green key always plays the chord for the bar you're in. The change comes a moment before the downbeat, so a strike landing just early still gets the new chord. With **Start on first note**, the drums and the progression start together on your first chord. Stop the beat and it's back to moving when you play. Saved with each song.
 
 ## Smooth voicing
 

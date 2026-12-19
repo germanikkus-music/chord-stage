@@ -424,7 +424,7 @@
   <div class="ctl"><label>Beat style</label><select id="beatStyle"></select></div>
   <div class="ctl keep"><label>Tempo (BPM)</label><span class="pair"><input id="bpm" type="number" min="40" max="220" step="1"><button id="tap" title="Tap 4 times in time">Tap</button></span></div>
   <div class="ctl"><label>Drums level</label><input id="beatLevel" type="range" min="0" max="1" step="0.01"></div>
-  <div class="ctl"><label>&nbsp;</label><label class="toggle" title="Press ▶ Beat once to arm it; the beat comes in on the first chord you play"><input type="checkbox" id="beatAuto"> Start on first chord</label></div>
+  <div class="ctl"><label>&nbsp;</label><label class="toggle" title="Press ▶ Beat once to arm it; the beat comes in on the first note you play (a chord, a bass note or a melody note)"><input type="checkbox" id="beatAuto"> Start on first note</label></div>
   <div class="ctl"><label>&nbsp;</label><label class="toggle" title="A drum fill at the end of every 4th bar"><input type="checkbox" id="beatFills"> Fills every 4 bars</label></div>
   <div class="ctl"><label>&nbsp;</label><label class="toggle" title="Send the beat to 'Send MIDI to' on channel 10 (General MIDI drum notes) so an MPC drum program plays it instead of the built-in drums"><input type="checkbox" id="beatMidi"> Drums to MPC (ch 10)</label></div>
   <div id="beatDots"><i></i><i></i><i></i><i></i><span id="beatInfo"></span></div>
@@ -1229,6 +1229,7 @@ function barMidi(on, note) {
 }
 function barDown(d) {
   barUp(d);
+  if (beat.armed) beatStart(); // a bass bar starts a waiting beat too
   // The bars climb like a scale from the key's root, which sits between G#1 and G2
   const root = 36 + S.key - (S.key >= 8 ? 12 : 0), n = root + SCALES[S.scale].chord[d], vel = 100;
   const notes = S.bassStyle === "octave" ? [n, n + 12] : S.bassStyle === "fifth" ? [n, snapNearest(n + 7)] : [n];
@@ -1322,6 +1323,7 @@ let windNote = null, windVoice = null, windBreath = false, windLearn = false, wi
 const windPitch = note => note - (S.windCal || 0) + (+S.windOct || 0);
 const isWindPort = port => windPorts.has(port.id) || /aerophone|\bae-?\d|ewi|wind/i.test(port.name || "");
 function windDown(note, vel) {
+  if (beat.armed) beatStart(); // the first note blown starts a waiting beat
   // Tune learns from a note that's held, not the quick "all keys open" note the
   // instrument sends while the fingers are still landing
   windRaw = note; clearTimeout(learnTimer);
@@ -1515,6 +1517,7 @@ function repeatTick(note, vel) {
 let melodyOver = false;
 function setMelodyOver(on) { melodyOver = on; $("melodyOver").classList.toggle("on", on); document.body.classList.toggle("melody-over", on); render(); }
 function keyDown(note, vel) {
+  if (beat.armed) beatStart(); // "Start on first chord": any note starts it, a bass line or a melody too
   if (melodyOver) return press("k" + note, [Math.min(108, snapNearest(note) + 12)], vel, null);
   if (isBass(note)) return bassDown(note, vel);
   if (repeatTick(note, vel)) return;
@@ -1821,7 +1824,7 @@ function setup() {
   $("form").onchange = e => { S.form = e.target.value; progPos = 0; save(); render(); };
   bind("beatStyle", t => S.beatStyle = t.value);
   bind("bpm", t => { S.bpm = Math.max(40, Math.min(220, Math.round(+t.value) || 84)); t.value = S.bpm; });
-  bind("beatAuto", t => S.beatAuto = t.checked);
+  bind("beatAuto", t => { S.beatAuto = t.checked; if (!S.beatAuto && beat.armed) beatStart(); }); // unticked while waiting: start now
   bind("beatFills", t => S.beatFills = t.checked);
   bind("beatMidi", t => S.beatMidi = t.checked);
   $("beatLevel").addEventListener("input", e => { S.beatLevel = +e.target.value; if (beat.bus) drumBus(); save(); });
@@ -2398,7 +2401,7 @@ function showBeat(pos) {
   go.textContent = beat.running ? "■ Stop beat" : beat.armed ? "… Waiting" : "▶ Beat";
   go.classList.toggle("on", beat.running); go.classList.toggle("armed", beat.armed);
   $("beatInfo").textContent = beat.running ? `Bar ${(pos ? pos.bar : 0) + 1}` + (S.beatFills && BEATS[S.beatStyle].fill !== false && pos && pos.bar % 4 === 3 ? " · fill" : "")
-    : beat.armed ? "Comes in on your first chord" : "";
+    : beat.armed ? "Comes in on your first note" : "";
 }
 
 // ---------- Set list ----------
