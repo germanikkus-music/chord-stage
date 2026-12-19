@@ -118,6 +118,7 @@
   .knobs span { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; }
   .knobs b { color: var(--text); font-weight: 600; }
   .btns { margin-top: 8px; align-items: center; }
+  #songPick { max-width: 260px; padding: 8px 10px; font-weight: 600; }
   #songKey { align-self: flex-start; margin: 2px 0; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2);
     color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
   .warnhint { color: var(--pre); font-size: 13px; }
@@ -301,7 +302,8 @@
   body.compact header > .ctl:not(:last-child), body.compact header .spacer { display: none !important; }
   body.compact header > .ctl:last-child { width: 100%; justify-content: space-between; flex-direction: row; align-items: center; }
   body.compact .setbar { margin-top: 8px; flex-wrap: nowrap; gap: 8px; }
-  body.compact .setbar > :not(#prev):not(.songnow):not(#next) { display: none; }
+  body.compact .setbar > :not(#prev):not(.songnow):not(#next):not(#songPick) { display: none; }
+  body.compact #songPick { max-width: 130px; }
   body.compact .songnow { flex: 1; min-width: 0; }
   body.compact .setbar .big { padding: 6px 14px; }
   body.compact .beatbar { gap: 8px; margin-top: 8px; align-items: center; }
@@ -396,6 +398,7 @@
   <button id="prev" class="big" title="Previous song (←)">◀</button>
   <div class="songnow"><span id="songPos"></span><b id="songName"></b><span id="songKey" title="The song's key right now (it follows the Key setting)"></span><span id="songNext"></span></div>
   <button id="next" class="big" title="Next song (→)">▶</button>
+  <select id="songPick" title="Jump straight to any song in the set list"></select>
   <button id="freePlay" title="Leave the set list and just play: every key plays its own chord in the key, no progression. ◀ ▶ go back to your songs.">Free play</button>
   <div class="spacer"></div>
   <button id="saveSong" class="hot" hidden>Save changes to song</button>
@@ -2633,6 +2636,7 @@ function initSettings() {
   document.querySelectorAll("#settings [data-tab]").forEach(b => b.onclick = () => openSettings(b.dataset.tab));
   $("setBtn").onclick = () => openSettings("look");
   $("editList").onclick = () => openSettings("setlist");
+  $("songPick").onchange = e => { const i = +e.target.value; if (i >= 0) loadSong(i); e.target.blur(); };
   // Free play: keep the key, scale and sound, drop the song and its progression (the song itself is untouched)
   $("freePlay").onclick = () => {
     S.song = -1; S.prog = ""; S.form = S.defaultForm ?? ""; progPos = 0; $("prog").value = "";
@@ -2690,6 +2694,13 @@ function renderSet() {
   $("songPos").textContent = song ? `Song ${S.song + 1} of ${n}` : n ? `${n} song${n > 1 ? "s" : ""} — press ▶ to start` : "No set list yet";
   $("songName").textContent = song ? song.name : "Free play";
   $("songKey").textContent = KEYS[S.key] + " " + SCALES[S.scale].name;
+  // Song dropdown: every song by number, so you don't have to step through them with ◀ ▶
+  const pick = $("songPick"), sig = S.setlist.map(x => x.name).join("\u0001");
+  if (pick.dataset.sig !== sig) {
+    pick.innerHTML = `<option value="-1">Songs… (${n})</option>` + S.setlist.map((x, i) => `<option value="${i}">${i + 1}. ${esc(x.name)}</option>`).join("");
+    pick.dataset.sig = sig;
+  }
+  pick.value = String(S.song < 0 ? -1 : S.song); pick.hidden = !n;
   $("freePlay").hidden = !song;
   $("songNext").textContent = next ? "Next: " + next.name : song ? "Last song" : "";
   $("prev").disabled = !song || S.song === 0;

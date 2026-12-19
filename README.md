@@ -101,7 +101,7 @@ The PopuPiano's six bars on the left play **bass notes in the song's key**: bar 
 
 ## Song bar
 
-The song bar shows the song's position in the set list, its name, a badge with its **key right now** (e.g. **C Major**: it follows the Key and Scale settings, so it stays right after a transpose), and the next song. **◀ ▶** switch songs, **Free play** leaves the set list.
+The song bar shows the song's position in the set list, its name, a badge with its **key right now** (e.g. **C Major**: it follows the Key and Scale settings, so it stays right after a transpose), and the next song. **◀ ▶** switch songs, the **Songs…** dropdown jumps straight to any song by number (also in Stage view), and **Free play** leaves the set list.
 
 ## Free play
 
