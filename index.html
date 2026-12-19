@@ -1516,7 +1516,8 @@ function keyDown(note, vel) {
   if (isBass(note)) return bassDown(note, vel);
   if (repeatTick(note, vel)) return;
   keyDownAt.set(note, performance.now());
-  const mode = note < S.split ? S.lowerMode : S.upperMode;
+  let mode = note < S.split ? S.lowerMode : S.upperMode;
+  if (mode === "lock" && !progSteps().length) mode = "chords"; // nothing to lock to (Free play): each key plays its chord
   if (mode === "lock") return lockDown(note, vel);
   if (mode === "chords") {
     // Sloppy mode: the key for the next chord's root plays that exact chord from the progression
