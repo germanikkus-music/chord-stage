@@ -125,7 +125,7 @@ Tick **Song keys** (next to the progression) to play a song's sections in any or
 The front page keeps what you use while playing: key, scale, sound, the key modes, Strum, Arp, Smooth voicing, the song bar, Beat, Rec / Loop, the progression and song form, the chord tiles and the keyboard. Everything you set once is under **⚙ Settings** (top right; **Edit set list** opens it too):
 
 - **Look:** three themes, **Neon Stage** (dark and glowing, the original), **Warm Studio** (walnut, cream and amber) and **Daylight** (light, high contrast). A **skin image**: choose or drop a JPG or PNG and it fills the background, with the panels turning to frosted glass. **Darken image**, **Panel glass** and **Fit** (fill, fit whole image, tile) adjust it. The image is shrunk to at most 1920 px and kept on this device only. The big chord, Up next, the chord tiles and the keyboard keep their own colors over any image.
-- **Set list:** **+ MPC files**, **+ Add folder**, **↻ Update from folder**, Export backup and Import sit above the song list and stay in view while you scroll it.
+- **Set list:** **+ Ready-made songs**, **+ MPC files**, **+ Add folder**, **↻ Update from folder**, Export backup and Import sit above the song list and stay in view while you scroll it.
 - **Keys setup:** Bass keys, Split at, 7th chords, Low root under chords.
 - **Sound & MIDI out:** Send MIDI to, Built-in sound, Drums level, Fills every 4 bars, Drums to MPC.
 - **Controllers:** the MPK buttons and bank-B pads mapping.
@@ -219,11 +219,13 @@ Its notes always play one note at a time in the wind voice. They never trigger c
 
 ## Songs
 
-`songs/` holds ready-made charts. Import them with Edit set list → **+ MPC progressions** (or drop the file on the page).
+`songs/` holds ready-made songs. Add one with **Edit set list → + Ready-made songs** (needs the web address, not a local copy of the page). To add a song to that menu, put its file in `songs/` and its name in `READY_SONGS` in `index.html`.
+
+- **Happy Birthday.progression**: in C major, 3/4, one chord per bar (C G7 G7 C C7 F G7 C), with Song keys on. The melody is written under each chord. To play it over the chords, record them as a loop and use **Melody over**: it sounds an octave above the key you press, so G4 on the screen is the G3 key.
 
 - **Gymnopedie No 1.progression**: Satie's Gymnopédie No. 1, all 78 bars (with the repeat and both endings) and Satie's own left-hand voicings. Chords were read from the public-domain [Mutopia Project](https://www.mutopiaproject.org) edition. It loads in D major at 70 BPM with the Slow 3/4 beat, waiting for your first chord. Play the chords with Chord lock (one key per bar) and the melody on the upper keys.
 
-A `.progression` file may carry an optional `chordStage` block (`bpm`, `beatStyle`, `beatAuto`, `sound`, `songKeys`, …) and a `section` name per chord; MPC's own files simply don't have them.
+A `.progression` file may carry an optional `chordStage` block (`bpm`, `beatStyle`, `beatAuto`, `sound`, `songKeys`, `tune`, …) and a `section` name per chord; MPC's own files simply don't have them. `tune` is the melody that Song keys shows: MIDI note numbers with dots between notes and `|` between chords, starting with the pickup (`67.67|69.67.72|71`).
 
 ## Install (Android, Mac)
 

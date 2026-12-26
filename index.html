@@ -198,6 +198,9 @@
   /* Song keys: section buttons in the strip, chord names on the keyboard */
   .secbtn { font-weight: 800; font-size: 15px; padding: 10px 14px; border: 2px solid var(--line); }
   .secbtn.on { background: var(--accent); color: #0d0f14; border-color: var(--hot); }
+  .tune { color: var(--text) !important; white-space: nowrap; }
+  .chip.cur .tune, .chip.held .tune { color: #0d0f14 !important; }
+  .pickup { display: flex; flex-direction: column; align-self: center; color: var(--dim); font-size: 12px; margin-right: 4px; }
   .secgap { flex-basis: 100%; height: 0; }
   .chip.held { background: var(--fn); color: #0d0f14; border-color: var(--hot); }
   .chip.held small { color: #0d0f14; }
@@ -425,6 +428,7 @@
 <div id="listPanel" hidden>
   <!-- Above the songs, and it stays in view while a long list scrolls -->
   <div class="listtools">
+    <select id="readySongs" title="Add a song that comes with Chord Stage"><option value="">+ Ready-made songs</option></select>
     <button id="addMpc" title="Turn MPC .progression files into songs (you can pick many at once, or drop them on the page)">+ MPC progressions</button>
     <button id="export">Export backup</button><button id="import">Import</button>
     <!-- No file-type filter: Android doesn't know .progression (and Drive may label .json as text),
@@ -621,7 +625,7 @@ const sameSet = (a, b) => a.length === b.length && a.every((x, i) => x === b[i])
 
 const DEFAULTS = { windFlutter: "off", windStrum: 0, defaultForm: "Main x2, Bridge, Main -2, Main", follow: "play", theme: "neon", skinDim: 0.35, skinGlass: 0.6, skinFit: "cover", key: 0, scale: "major", sound: "epiano", lowerMode: "chords", upperMode: "melody",
   split: 60, sevenths: false, bass: true, out: "", internal: true, setlist: [], song: -1, prog: "",
-  bassSplit: 0, bassSound: "piano", bassStyle: "single", sloppy: false, songKeys: false,
+  bassSplit: 0, bassSound: "piano", bassStyle: "single", sloppy: false, songKeys: false, tune: "",
   windSound: "recorder", windOct: 0, windCal: 0, windChords: "silent", inst: "piano",
   stage: false, form: "", voiceLead: true, strum: 0, arp: "off", arpRate: 4, arpOct: 1, beatStyle: "neosoul", bpm: 84, beatAuto: false, beatFills: true, beatLevel: 0.7, beatMidi: false }; // bassSplit: keys below it play bass (0 = off)
 const S = load(DEFAULTS);
@@ -1153,16 +1157,19 @@ function progSteps() {
 // ---------- Song keys: play a song's sections freely, each chord from its own root key ----------
 // Bbmaj7 plays from Bb. The plain letter (B) plays it too, when no chord of the section has that root.
 // Chords that share a root (Bbmaj7, Bb6, Bb) take turns: the key plays whichever comes next in the song.
+// S.tune: the melody, one bar of note numbers per chord ("67.67|69.67.72|71"); the first part is the pickup
+const tuneBars = () => (S.tune || "").split("|").map(b => b.split(".").filter(Boolean).map(n => noteName(+n)).join(" "));
 let songSec = 0, songStep = 0, songLast = -1; // section, the next chord in it, the chord played last
 function songSections() {
-  const secs = []; let cur = null;
+  const secs = []; let cur = null, bar = 0;
   for (const st of parseProg(S.prog || "").steps) {
+    bar++;
     if (st.label || !cur) {
       const name = st.label || "Song";
       cur = secs.find(s => s.name.toLowerCase() === name.toLowerCase());
-      if (!cur) secs.push(cur = { name, chords: [] });
+      if (!cur) secs.push(cur = { name, chords: [], bars: [] });
     }
-    cur.chords.push(st.chord);
+    cur.chords.push(st.chord); cur.bars.push(bar);
   }
   return secs;
 }
@@ -1724,6 +1731,7 @@ function transposeTo(k) {
       (m, pre, root, q, sl, bass, v) => pre + mv(root) + q + (bass ? "/" + mv(bass) : "") +
         (v ? "@" + v.slice(1).split(".").map(n => Math.max(0, Math.min(127, +n + d))).join(".") : ""));
     $("prog").value = S.prog;
+    if (S.tune) S.tune = S.tune.replace(/\d+/g, n => Math.max(0, Math.min(127, +n + d)));
   }
   S.key = k;
 }
@@ -1914,7 +1922,7 @@ function setup() {
     if (e.key === "ArrowDown") { e.preventDefault(); stepProg(1); }
     if (e.key === "ArrowUp") { e.preventDefault(); stepProg(-1); }
   });
-  $("prog").addEventListener("change", e => { S.prog = e.target.value.trim(); progPos = songSec = songStep = 0; songLast = -1; save(); document.querySelector(".progbox").classList.toggle("empty", !S.prog); render(); });
+  $("prog").addEventListener("change", e => { S.prog = e.target.value.trim(); S.tune = ""; progPos = songSec = songStep = 0; songLast = -1; save(); document.querySelector(".progbox").classList.toggle("empty", !S.prog); render(); });
   $("prog").addEventListener("keydown", e => { if (e.key === "Enter") { e.target.blur(); document.querySelector(".progbox").classList.remove("editing"); } });
   $("progEdit").onclick = () => { const box = document.querySelector(".progbox"), on = box.classList.toggle("editing"); if (on) $("prog").focus(); };
   $("progBack").onclick = () => stepProg(-1);
@@ -1943,6 +1951,16 @@ function setup() {
   $("export").onclick = exportList;
   $("import").onclick = () => $("importFile").click();
   $("importFile").onchange = e => { if (e.target.files[0]) importList(e.target.files[0]); e.target.value = ""; };
+  READY_SONGS.forEach(n => $("readySongs").add(new Option(n, n)));
+  $("readySongs").onchange = async e => {
+    const n = e.target.value; e.target.value = ""; e.target.blur(); if (!n) return;
+    const have = S.setlist.findIndex(s => s.file === n); if (have >= 0) { loadSong(have); return toast(n + " is already in your set list"); }
+    try {
+      const res = await fetch("songs/" + encodeURIComponent(n) + ".progression"); if (!res.ok) throw 0;
+      const song = progressionSong(await res.json(), n);
+      S.setlist.push({ ...song, file: n }); loadSong(S.setlist.length - 1); toast("Added " + song.name);
+    } catch { alert("Couldn't get that song. Check that you're online and using Chord Stage from its web address."); }
+  };
   $("addMpc").onclick = () => $("mpcFile").click();
   $("mpcFile").onchange = e => { importProgressions([...e.target.files]); e.target.value = ""; };
   addEventListener("dragover", e => e.preventDefault());
@@ -2246,9 +2264,10 @@ function render() {
   const inPart = (s) => !curStep || curStep.part == null || (s.part === curStep.part && s.pass === curStep.pass);
   renderFormBar(steps, curStep);
   const ringing = [...held.values()].some(h => h.chord);
+  const tune = song && S.tune ? tuneBars() : [];
   $("progStrip").innerHTML = (song ? song.secs.map((s, i) => `<button class="secbtn${i === songSec ? " on" : ""}" data-sec="${i}">${esc(s.name)}</button>`).join("") +
-    `<span class="secgap"></span>` + song.sec.chords.map((c, i) =>
-      `<button class="chip${ringing && i === songLast ? " held" : i === songStep ? " cur" : ""}" data-slot="${i}" style="--fn:var(${FUNC_VAR[c.func]})">${esc(c.name)}<small>${c.num}</small></button>`).join("") : "") +
+    `<span class="secgap"></span>` + (tune[0] && song.sec.bars[0] === 1 ? `<span class="pickup">Pickup<small class="tune">${tune[0]}</small></span>` : "") + song.sec.chords.map((c, i) =>
+      `<button class="chip${ringing && i === songLast ? " held" : i === songStep ? " cur" : ""}" data-slot="${i}" style="--fn:var(${FUNC_VAR[c.func]})">${esc(c.name)}<small>${c.num}</small>${tune[song.sec.bars[i]] ? `<small class="tune">${tune[song.sec.bars[i]]}</small>` : ""}</button>`).join("") : "") +
   steps.map((s, i) => !inPart(s) ? "" : (s.label ? `<span class="sec">${esc(s.label)}</span>` : "") +
     `<button class="chip${i === progPos ? " cur" : i < progPos ? " done" : ""}" data-i="${i}" style="--fn:var(${FUNC_VAR[s.chord.func]})">` +
     `${s.chord.name}<small>${s.chord.num}</small></button>`).join("") +
@@ -2494,7 +2513,7 @@ function showBeat(pos) {
 
 // ---------- Set list ----------
 const SONG_FIELDS = ["key", "scale", "sound", "sevenths", "bass", "lowerMode", "upperMode", "split", "prog",
-  "bassSplit", "bassSound", "bassStyle", "sloppy", "songKeys", "follow", "form", "windFlutter", "windStrum", "voiceLead", "strum", "arp", "arpRate", "arpOct",
+  "bassSplit", "bassSound", "bassStyle", "sloppy", "songKeys", "tune", "follow", "form", "windFlutter", "windStrum", "voiceLead", "strum", "arp", "arpRate", "arpOct",
   "beatStyle", "bpm", "beatAuto", "beatFills"];
 const songOf = () => Object.fromEntries(SONG_FIELDS.map(f => [f, S[f]]));
 const current = () => S.setlist[S.song];
@@ -2552,6 +2571,8 @@ async function importList(file) {
     S.setlist = list; S.song = -1; save(); stepSong(0);
   } catch { alert("That file isn't a Chord Stage set list."); }
 }
+// Songs that come with the page (songs/<name>.progression)
+const READY_SONGS = ["Happy Birthday", "Gymnopedie No 1"];
 // MPC .progression files (JSON: rootNote, scale, chords[{ name, notes }]) -> one song each
 const MPC_SCALES = { major: "major", minor: "minor", "natural minor": "minor", "harmonic minor": "harmonic",
   dorian: "dorian", mixolydian: "mixolydian", "major pentatonic": "majpent", "minor pentatonic": "minpent", blues: "blues" };
@@ -2581,7 +2602,7 @@ function progressionSong(json, fileName) {
   for (const f of SONG_FIELDS) if (f in cs && typeof cs[f] === typeof DEFAULTS[f]) extra[f] = cs[f];
   if (extra.beatStyle && !BEATS[extra.beatStyle]) delete extra.beatStyle;
   if (extra.sound && !SOUNDS[extra.sound]) delete extra.sound;
-  return { name, ...songOf(), key, scale, sevenths, prog, sloppy: true, form: S.defaultForm ?? "", ...extra }; // most MPC chords are outside the key
+  return { name, ...songOf(), tune: "", key, scale, sevenths, prog, sloppy: true, form: S.defaultForm ?? "", ...extra }; // most MPC chords are outside the key
 }
 // An MPC .mpcpattern is the notes as played (960 ticks per beat). Find the chord in each half bar, name it,
 // keep its voicing, guess the key, and hand it to the .progression importer.
@@ -2730,7 +2751,7 @@ function initSettings() {
   $("songPick").onchange = e => { const i = +e.target.value; if (i >= 0) loadSong(i); e.target.blur(); };
   // Free play: keep the key, scale and sound, drop the song and its progression (the song itself is untouched)
   $("freePlay").onclick = () => {
-    S.song = -1; S.prog = ""; S.form = S.defaultForm ?? ""; progPos = 0; $("prog").value = "";
+    S.song = -1; S.prog = S.tune = ""; S.form = S.defaultForm ?? ""; progPos = 0; $("prog").value = "";
     document.querySelector(".progbox").classList.add("empty");
     syncUI(); save(); render(); toast("Free play: every key plays its own chord in " + KEYS[S.key] + " " + SCALES[S.scale].name);
   };
@@ -2767,7 +2788,7 @@ async function importProgressions(files) {
       const song = json && json.pattern ? patternSong(json, f.name) : progressionSong(json, f.name);
       // Already imported: refresh its chart and key, keep its other settings
       const old = S.setlist.find(s => s.name === song.name && /@\d/.test(s.prog || ""));
-      if (old) { Object.assign(old, { key: song.key, scale: song.scale, sevenths: song.sevenths, prog: song.prog }); updated++; }
+      if (old) { Object.assign(old, { key: song.key, scale: song.scale, sevenths: song.sevenths, prog: song.prog, tune: song.tune || "" }); updated++; }
       else added.push(song);
     } catch { failed.push(f.name); }
   }
