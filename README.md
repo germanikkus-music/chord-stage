@@ -115,6 +115,7 @@ Tick **Song keys** (next to the progression) to play a song's sections in any or
 - **Each chord plays from its root:** Bbmaj7 from Bb, Am7 from A, in any octave. The plain letter works too (B for Bbmaj7) unless the section has a chord on that note. Slash chords use the chord's root, not the bass (Dm/C from D). Other keys are silent.
 - **Chords that share a root take turns in song order:** if the section goes Bbmaj7, Bb6, Am7, the Bb key plays Bbmaj7 and then Bb6. The name on the key is the one it plays next.
 - The next chord in the song pulses green, but you can play any of them; the song carries on from the chord you played. **Restart** goes back to the section's first chord.
+- **Melody at the same time:** set **Upper keys** to Melody (or Free) while Song keys is on. Keys from **Split at** (⚙ Settings › Keys setup) up then play single notes, and the chords stay below. Otherwise the whole keyboard plays chords. Saved with each song.
 - Bass keys, Melody over, the Beat and the loop recorder work as usual. Song form and Chords move don't apply, so they're hidden. You can also hold a chord button on the screen to hear it.
 - It's saved with the song. Files made from sheet music with the MPC plugin's `chart2progression.py` turn it on by themselves and set the Beat's BPM from the chart.
 
@@ -221,11 +222,11 @@ Its notes always play one note at a time in the wind voice. They never trigger c
 
 `songs/` holds ready-made songs. Add one with **Edit set list → + Ready-made songs**. To add a song to that menu, put its file in `songs/` and run `python3 tools/ready_songs.py`, which writes it into `index.html`.
 
-- **Happy Birthday.progression**: in C major, 3/4, one chord per bar (C G7 G7 C C7 F G7 C), with Song keys on. The melody is written under each chord. To play it over the chords, record them as a loop and use **Melody over**: it sounds an octave above the key you press, so G4 on the screen is the G3 key.
+- **Happy Birthday.progression**: in C major, 3/4, with Song keys on. Three chords, C, G7 and F, one per bar except the second-to-last (C for two beats, G7 for one): C G7 G7 C C F C-G7 C. The melody is written under each chord, and the keys from C4 up play single notes for it.
 
 - **Gymnopedie No 1.progression**: Satie's Gymnopédie No. 1, all 78 bars (with the repeat and both endings) and Satie's own left-hand voicings. Chords were read from the public-domain [Mutopia Project](https://www.mutopiaproject.org) edition. It loads in D major at 70 BPM with the Slow 3/4 beat, waiting for your first chord. Play the chords with Chord lock (one key per bar) and the melody on the upper keys.
 
-A `.progression` file may carry an optional `chordStage` block (`bpm`, `beatStyle`, `beatAuto`, `sound`, `songKeys`, `tune`, …) and a `section` name per chord; MPC's own files simply don't have them. `tune` is the melody that Song keys shows: MIDI note numbers with dots between notes and `|` between chords, starting with the pickup (`67.67|69.67.72|71`).
+A `.progression` file may carry an optional `chordStage` block (`bpm`, `beatStyle`, `beatAuto`, `sound`, `songKeys`, `songMel`, `tune`, …) and a `section` name per chord; MPC's own files simply don't have them. `tune` is the melody that Song keys shows: MIDI note numbers with dots between notes and `|` between chords, starting with the pickup (`67.67|69.67.72|71`).
 
 ## Install (Android, Mac)
 
