@@ -219,7 +219,7 @@ Its notes always play one note at a time in the wind voice. They never trigger c
 
 ## Songs
 
-`songs/` holds ready-made songs. Add one with **Edit set list → + Ready-made songs** (needs the web address, not a local copy of the page). To add a song to that menu, put its file in `songs/` and its name in `READY_SONGS` in `index.html`.
+`songs/` holds ready-made songs. Add one with **Edit set list → + Ready-made songs**. To add a song to that menu, put its file in `songs/` and run `python3 tools/ready_songs.py`, which writes it into `index.html`.
 
 - **Happy Birthday.progression**: in C major, 3/4, one chord per bar (C G7 G7 C C7 F G7 C), with Song keys on. The melody is written under each chord. To play it over the chords, record them as a loop and use **Melody over**: it sounds an octave above the key you press, so G4 on the screen is the G3 key.
 
