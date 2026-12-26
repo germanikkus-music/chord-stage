@@ -222,11 +222,11 @@ Its notes always play one note at a time in the wind voice. They never trigger c
 
 `songs/` holds ready-made songs. Add one with **Edit set list → + Ready-made songs**. To add a song to that menu, put its file in `songs/` and run `python3 tools/ready_songs.py`, which writes it into `index.html`.
 
-- **Happy Birthday.progression**: in C major, 3/4, with Song keys on. Three chords, C, G7 and F, one per bar except the second-to-last (C for two beats, G7 for one): C G7 G7 C C F C-G7 C. The melody is written under each chord, and the keys from C4 up play single notes for it.
+- **Happy Birthday.progression**: in C major, 3/4, with Song keys on. Three chords, C, G7 and F, one per bar except the second-to-last (C for two beats, G7 for one): C G7 G7 C C F C-G7 C. The melody is written line by line with its words and chords, and the keys from C4 up play single notes for it.
 
 - **Gymnopedie No 1.progression**: Satie's Gymnopédie No. 1, all 78 bars (with the repeat and both endings) and Satie's own left-hand voicings. Chords were read from the public-domain [Mutopia Project](https://www.mutopiaproject.org) edition. It loads in D major at 70 BPM with the Slow 3/4 beat, waiting for your first chord. Play the chords with Chord lock (one key per bar) and the melody on the upper keys.
 
-A `.progression` file may carry an optional `chordStage` block (`bpm`, `beatStyle`, `beatAuto`, `sound`, `songKeys`, `songMel`, `tune`, …) and a `section` name per chord; MPC's own files simply don't have them. `tune` is the melody that Song keys shows: MIDI note numbers with dots between notes and `|` between chords, starting with the pickup (`67.67|69.67.72|71`).
+A `.progression` file may carry an optional `chordStage` block (`bpm`, `beatStyle`, `beatAuto`, `sound`, `songKeys`, `songMel`, `tune`, …) and a `section` name per chord; MPC's own files simply don't have them. `tune` is the melody that Song keys shows: MIDI note numbers with dots between notes and `|` between chords, starting with the pickup; `/` before a note starts a new line (`67.67|69.67.72|71./67.67`). `words` has one word or syllable per note. A ready-made song also has `rev`: raise it when you change the song, and set lists that already have it update when the page opens.
 
 ## Install (Android, Mac)
 
