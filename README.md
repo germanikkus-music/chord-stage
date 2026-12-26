@@ -124,7 +124,7 @@ Tick **Song keys** (next to the progression) to play a song's chords in any orde
 The front page keeps what you use while playing: key, scale, sound, the key modes, Strum, Arp, Smooth voicing, the song bar, Beat, Rec / Loop, the progression and song form, the chord tiles and the keyboard. Everything you set once is under **⚙ Settings** (top right; **Edit set list** opens it too):
 
 - **Look:** three themes, **Neon Stage** (dark and glowing, the original), **Warm Studio** (walnut, cream and amber) and **Daylight** (light, high contrast). A **skin image**: choose or drop a JPG or PNG and it fills the background, with the panels turning to frosted glass. **Darken image**, **Panel glass** and **Fit** (fill, fit whole image, tile) adjust it. The image is shrunk to at most 1920 px and kept on this device only. The big chord, Up next, the chord tiles and the keyboard keep their own colors over any image.
-- **Set list:** the song list, **+ MPC files**, **+ Add folder**, **↻ Update from folder**, Export backup and Import.
+- **Set list:** **+ MPC files**, **+ Add folder**, **↻ Update from folder**, Export backup and Import sit above the song list and stay in view while you scroll it.
 - **Keys setup:** Bass keys, Split at, 7th chords, Low root under chords.
 - **Sound & MIDI out:** Send MIDI to, Built-in sound, Drums level, Fills every 4 bars, Drums to MPC.
 - **Controllers:** the MPK buttons and bank-B pads mapping.

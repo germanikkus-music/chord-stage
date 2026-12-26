@@ -174,6 +174,9 @@
   .row .sum { flex: 1; color: var(--dim); font-size: 13px; }
   .row button { padding: 3px 8px; }
   .empty { color: var(--dim); padding: 10px 4px; }
+  .listtools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; margin-bottom: 4px;
+    position: sticky; top: -18px; z-index: 3; background: linear-gradient(var(--panel), var(--panel)), var(--bg); border-bottom: 1px solid var(--line); }
+  @media (max-width: 640px) { .listtools { position: static; } }
   .listfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; font-size: 12px; color: var(--dim); }
 
   .progbox { margin-top: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
@@ -421,10 +424,8 @@
   <button id="editList">Edit set list</button>
 </div>
 <div id="listPanel" hidden>
-  <div id="songList"></div>
-  <div class="listfoot">
-    <span>Switch songs: ◀ ▶ buttons · arrow keys · Page Up/Down (foot pedal) · knob 8</span>
-    <span class="spacer"></span>
+  <!-- Above the songs, and it stays in view while a long list scrolls -->
+  <div class="listtools">
     <button id="addMpc" title="Turn MPC .progression files into songs (you can pick many at once, or drop them on the page)">+ MPC progressions</button>
     <button id="export">Export backup</button><button id="import">Import</button>
     <!-- No file-type filter: Android doesn't know .progression (and Drive may label .json as text),
@@ -432,6 +433,8 @@
     <input type="file" id="importFile" hidden>
     <input type="file" id="mpcFile" multiple hidden>
   </div>
+  <div id="songList"></div>
+  <div class="listfoot">Switch songs: ◀ ▶ buttons · arrow keys · Page Up/Down (foot pedal) · knob 8</div>
 </div>
 
 <div class="beatbar">
