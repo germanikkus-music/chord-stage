@@ -107,6 +107,18 @@ The song bar shows the song's position in the set list, its name, a badge with i
 
 **Free play** on the song bar leaves the set list and just plays: the key, scale and sound stay, the progression goes, and every key plays its own chord in the key. The song itself isn't changed. ◀ ▶ (or Bank −/+) go back into your songs.
 
+## Song keys: play a song freely
+
+Tick **Song keys** (next to the progression) to play a song's chords in any order instead of stepping through them. It's the same layout as the FREE page of the MPC plugin.
+
+- **Section buttons** (Verse, Chorus, Bridge…) come from the `[Section]` names in the chart. Click one, or use ↑ ↓ or the MPK's ◀ Chord / Chord ▶ buttons. A chart without section names is one section, "Song".
+- **White keys play the section's chords in song order:** the first chord on the first key, the next chord on the next key. Each different chord appears once, and its name is written on the key. Up to 7 chords repeat in every octave, 8 to 14 repeat every two octaves. Black keys and spare white keys are silent.
+- **First key** picks which C plays the first chord. Change it if your keyboard's lowest C is a different one.
+- Bass keys, Melody over, the Beat and the loop recorder work as usual. Song form and Chords move don't apply, so they're hidden. You can also hold a chord button on the screen to hear it.
+- It's saved with the song. Files made from sheet music with the MPC plugin's `chart2progression.py` turn it on by themselves and set the Beat's BPM from the chart.
+
+**Free play** on the song bar is something else: it leaves the song and plays the key's own chords.
+
 ## ⚙ Settings, themes and skins
 
 The front page keeps what you use while playing: key, scale, sound, the key modes, Strum, Arp, Smooth voicing, the song bar, Beat, Rec / Loop, the progression and song form, the chord tiles and the keyboard. Everything you set once is under **⚙ Settings** (top right; **Edit set list** opens it too):
@@ -210,7 +222,7 @@ Its notes always play one note at a time in the wind voice. They never trigger c
 
 - **Gymnopedie No 1.progression**: Satie's Gymnopédie No. 1, all 78 bars (with the repeat and both endings) and Satie's own left-hand voicings. Chords were read from the public-domain [Mutopia Project](https://www.mutopiaproject.org) edition. It loads in D major at 70 BPM with the Slow 3/4 beat, waiting for your first chord. Play the chords with Chord lock (one key per bar) and the melody on the upper keys.
 
-A `.progression` file may carry an optional `chordStage` block (`bpm`, `beatStyle`, `beatAuto`, `sound`, …) and a `section` name per chord; MPC's own files simply don't have them.
+A `.progression` file may carry an optional `chordStage` block (`bpm`, `beatStyle`, `beatAuto`, `sound`, `songKeys`, …) and a `section` name per chord; MPC's own files simply don't have them.
 
 ## Install (Android, Mac)
 
