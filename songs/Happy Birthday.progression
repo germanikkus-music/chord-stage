@@ -109,7 +109,8 @@
       "upperMode": "melody",
       "split": 60,
       "words": "Hap- py birth- day to you Hap- py birth- day to you Hap- py birth- day dear (na- me) Hap- py birth- day to you",
-      "rev": 3
+      "rev": 4,
+      "times": ".5 .5 1 1 1 2 .5 .5 1 1 1 2 .5 .5 1 1 1 1 1 .5 .5 1 1 1 2"
     }
   }
 }

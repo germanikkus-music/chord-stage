@@ -204,7 +204,18 @@
   .mel i { font-style: normal; font-weight: 800; font-size: 13px; color: var(--accent); height: 17px; white-space: nowrap; }
   .mel b { font-size: 21px; line-height: 1.15; } .mel sub { font-size: 10px; font-weight: 600; color: var(--dim); }
   .mel small { font-size: 11px; color: var(--dim); white-space: nowrap; }
-  .mel.cur { background: rgba(74,222,128,.22); } .mel.cur i { color: #4ade80; }
+  .mel { border: 2px solid transparent; }
+  .mel.lit { background: var(--accent); } .mel.lit b, .mel.lit sub, .mel.lit small { color: #0d0f14; }
+  .mel.soon { border-color: var(--accent); }
+  .mel i { padding: 0 5px; border-radius: 6px; border: 1px solid transparent; }
+  .mel i.due { background: #4ade80; color: #0d0f14; } .mel i.soon { border-color: #4ade80; }
+  .mel.lit i:not(.due) { color: #0d0f14; }
+  .chip.soon { border-style: dashed; border-color: #4ade80; }
+  .wk.mtarget::after, .bk.mtarget::after { content: "R"; position: absolute; inset: 2px; border: 3px solid var(--accent); border-radius: 0 0 5px 5px;
+    background: color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: 0 0 16px var(--accent); pointer-events: none; display: flex; align-items: flex-start;
+    justify-content: center; padding-top: 6px; font: 800 15px system-ui, sans-serif; color: #0d0f14; }
+  .wk.msoon::after, .bk.msoon::after { content: ""; position: absolute; inset: 3px; border: 2px dashed var(--accent); border-radius: 0 0 5px 5px; pointer-events: none; }
+  .tunehint { display: none; } .hastune .tunehint { display: inline; }
   .secgap { flex-basis: 100%; height: 0; }
   .chip.held { background: var(--fn); color: #0d0f14; border-color: var(--hot); }
   .chip.held small { color: #0d0f14; }
@@ -513,7 +524,7 @@
 </div>
 
 <div class="kbwrap">
-  <div class="kbhead"><span><button id="showRec" title="Show Aerophone fingerings instead of the keyboard">Aerophone fingering</button> <span class="songhint">Each key plays the chord written on it, by its root · <b style="color:#4ade80">pulsing green L = next chord in the song</b> · the other chord keys are silent</span><span class="keyhint">Gold underline = bass keys · blue underline = chord keys · <b style="color:#4ade80">pulsing green L = press this for the next chord</b> (dashed = same note, other octave) · grey keys = outside the key (get corrected)</span></span><span id="range"></span></div>
+  <div class="kbhead"><span><button id="showRec" title="Show Aerophone fingerings instead of the keyboard">Aerophone fingering</button> <span class="songhint">Each key plays the chord written on it, by its root · <b style="color:#4ade80">pulsing green L = next chord in the song</b> <span class="tunehint">· <b style="color:var(--accent)">blue R = melody note</b> </span>· the other chord keys are silent</span><span class="keyhint">Gold underline = bass keys · blue underline = chord keys · <b style="color:#4ade80">pulsing green L = press this for the next chord</b> (dashed = same note, other octave) · grey keys = outside the key (get corrected)</span></span><span id="range"></span></div>
   <div id="kb"></div>
 </div>
 <div class="kbwrap" id="recWrap" hidden>
@@ -629,7 +640,7 @@ const sameSet = (a, b) => a.length === b.length && a.every((x, i) => x === b[i])
 
 const DEFAULTS = { windFlutter: "off", windStrum: 0, defaultForm: "Main x2, Bridge, Main -2, Main", follow: "play", theme: "neon", skinDim: 0.35, skinGlass: 0.6, skinFit: "cover", key: 0, scale: "major", sound: "epiano", lowerMode: "chords", upperMode: "melody",
   split: 60, sevenths: false, bass: true, out: "", internal: true, setlist: [], song: -1, prog: "",
-  bassSplit: 0, bassSound: "piano", bassStyle: "single", sloppy: false, songKeys: false, songMel: false, tune: "", words: "", 
+  bassSplit: 0, bassSound: "piano", bassStyle: "single", sloppy: false, songKeys: false, songMel: false, tune: "", words: "", times: "", 
   windSound: "recorder", windOct: 0, windCal: 0, windChords: "silent", inst: "piano",
   stage: false, form: "", voiceLead: true, strum: 0, arp: "off", arpRate: 4, arpOct: 1, beatStyle: "neosoul", bpm: 84, beatAuto: false, beatFills: true, beatLevel: 0.7, beatMidi: false }; // bassSplit: keys below it play bass (0 = off)
 const S = load(DEFAULTS);
@@ -1162,20 +1173,61 @@ function progSteps() {
 // Bbmaj7 plays from Bb. The plain letter (B) plays it too, when no chord of the section has that root.
 // Chords that share a root (Bbmaj7, Bb6, Bb) take turns: the key plays whichever comes next in the song.
 // S.tune: the melody as note numbers, split by chord with "|" ("67.67|69.67.72|71./67.67"). The first part is the
-// pickup, and "/" starts a new line of the song. S.words: one word or syllable per note.
-function tuneNotes() {
-  const words = (S.words || "").split(/\s+/).filter(Boolean), out = [];
-  (S.tune || "").split("|").forEach((b, bar) => b.split(".").filter(Boolean).forEach((t, i) =>
-    out.push({ n: +t.replace("/", ""), bar, starts: !i, line: t[0] === "/", word: words[out.length] || "" })));
-  return out;
+// pickup, and "/" starts a new line of the song. S.words: one word or syllable per note. S.times: beats per note.
+// Returns the notes of a section; c = the chord that starts on the note, or -1
+function tuneNotes(sec) {
+  const split = t => (t || "").split(/\s+/).filter(Boolean), words = split(S.words), times = split(S.times), out = []; let k = 0;
+  (S.tune || "").split("|").forEach((b, bar) => b.split(".").filter(Boolean).forEach((t, i) => {
+    out.push({ n: +t.replace("/", ""), bar, c: i ? -1 : sec.bars.indexOf(bar), line: t[0] === "/", word: words[k] || "", beats: +times[k] || 0 }); k++; }));
+  return out.filter(t => t.bar === 0 ? sec.bars[0] === 1 : sec.bars.includes(t.bar));
+}
+// ---- The lights: which melody note and chord to play now ----
+// Without the beat they wait for you: a note goes out when you play it. With the beat they move in time.
+let tuneAt = 0, chordsOnly = false; // the next melody note; true while you play the chords without the melody
+const guide = { off: 0, note: -1, soon: -1, chord: -1, id: "" };
+const songReset = () => { songStep = 0; songLast = -1; tuneAt = 0; chordsOnly = false; };
+const beatsPerBar = () => stepsOf(BEATS[S.beatStyle] || BEATS.neosoul) / 4;
+function timedTune() { // the notes, when they can run with this beat (every note has a length, and the bars fit)
+  const song = songNow(); if (!song || !S.tune || song.secs.length > 1) return null;
+  const notes = tuneNotes(song.sec), sum = f => notes.filter(f).reduce((a, t) => a + t.beats, 0);
+  if (!notes.length || notes.some(t => !t.beats) || sum(t => t.bar === 1) % beatsPerBar()) return null;
+  return { notes, pickup: sum(t => t.bar === 0), len: sum(() => true) };
+}
+function guideNow(song) {
+  const notes = song && S.tune ? tuneNotes(song.sec) : []; if (!notes.length) return null;
+  if (beat.running && timedTune()) return { ...guide, chord: guide.chord < 0 ? 0 : guide.chord, due: guide.chord >= 0 };
+  const start = notes.findIndex(t => t.c === songStep), last = song.sec.chords.length - 1;
+  return { note: tuneAt, soon: -1, chord: songStep, due: chordsOnly || start <= tuneAt || (tuneAt === 0 && songStep === last) };
+}
+function guideTick(pos) { // called on every 16th of the beat
+  const tt = timedTune(); if (!tt) return;
+  const at = pos.bar * beatsPerBar() + pos.step / 4 + guide.off - (beatsPerBar() - tt.pickup), p = mod(at, tt.len);
+  let k = -1, t0 = 0;
+  if (at >= 0) for (const [i, t] of tt.notes.entries()) { if (p < t0 + t.beats - 1e-6) { k = i; break; } t0 += t.beats; }
+  // A short gap before the next note, so the same note twice blinks twice
+  guide.note = k >= 0 && p < t0 + tt.notes[k].beats - 0.25 + 1e-6 ? k : -1;
+  if (k >= 0 && p >= t0 + tt.notes[k].beats - 0.25 - 1e-6) guide.note = -1;
+  guide.soon = (k + 1) % tt.notes.length;
+  let c = -1; for (let i = k; i >= 0 && c < 0; i--) c = tt.notes[i].c;
+  if (c < 0 && at >= tt.len) c = Math.max(...tt.notes.map(t => t.c)); // the pickup of the next time round: still the last chord
+  if (c >= 0 && c !== guide.chord) songStep = c;
+  guide.chord = c;
+  const id = [guide.note, guide.soon, c].join(); if (id !== guide.id) { guide.id = id; render(); }
+}
+function tunePlayed(note) { // a melody key: the right note puts its light out and lights the next one
+  const song = songNow(); if (!song || !S.tune || (beat.running && timedTune())) return;
+  const notes = tuneNotes(song.sec), pc = mod(S.upperMode === "melody" ? snapNearest(note) : note, 12), hit = i => i < notes.length && mod(notes[i].n, 12) === pc;
+  const step = hit(tuneAt) ? 1 : hit(tuneAt + 1) ? 2 : 0; if (!step) return; // one note left out is fine
+  chordsOnly = false; tuneAt = (tuneAt + step) % notes.length;
+  if (notes[tuneAt].c >= 0) songStep = notes[tuneAt].c;
 }
 // The melody in the order you play it, a line of the song per row, with each chord's name over the note it starts on
-function tuneSheet(sec) {
-  const notes = tuneNotes().filter(t => t.bar === 0 ? sec.bars[0] === 1 : sec.bars.includes(t.bar)); if (!notes.length) return "";
-  const lines = [[]]; notes.forEach(t => { if (t.line && lines[lines.length - 1].length) lines.push([]); lines[lines.length - 1].push(t); });
+function tuneSheet(sec, g) {
+  const notes = tuneNotes(sec); if (!notes.length) return "";
+  const lines = [[]]; notes.forEach((t, k) => { t.k = k; if (t.line && lines[lines.length - 1].length) lines.push([]); lines[lines.length - 1].push(t); });
   return `<div class="sheet">` + lines.map(l => `<div class="sheetline">` + l.map(t => {
-    const i = sec.bars.indexOf(t.bar), c = t.starts && i >= 0 ? sec.chords[i] : null;
-    return `<span class="mel${c && i === songStep ? " cur" : ""}"><i>${c ? esc(c.name) : ""}</i><b>${pcName(t.n)}<sub>${Math.floor(t.n / 12) - 1}</sub></b><small>${esc(t.word)}</small></span>`;
+    const next = t.c >= 0 && t.c === g.chord;
+    return `<span class="mel${t.k === g.note ? " lit" : t.k === g.soon ? " soon" : ""}"><i class="${next ? g.due ? "due" : "soon" : ""}">${t.c >= 0 ? esc(sec.chords[t.c].name) : ""}</i><b>${pcName(t.n)}<sub>${Math.floor(t.n / 12) - 1}</sub></b><small>${esc(t.word)}</small></span>`;
   }).join("") + `</div>`).join("") + `</div>`;
 }
 let songSec = 0, songStep = 0, songLast = -1; // section, the next chord in it, the chord played last
@@ -1210,8 +1262,12 @@ function songFind(note, chords) { // the place in the section of the chord this 
   return own >= 0 ? own : find(c => LETTER[c.name[0]] === pc);
 }
 function songPlay(id, i, near, vel) {
-  const { sec } = songNow(), c = sec.chords[i];
-  songLast = i; songStep = (i + 1) % sec.chords.length;
+  const { sec } = songNow(), c = sec.chords[i], timed = beat.running && timedTune();
+  songLast = i; songStep = timed ? i : (i + 1) % sec.chords.length; // with the beat, the beat moves on
+  if (S.tune && !timed) {
+    const at = tuneNotes(sec).findIndex(t => t.c === i);
+    if (at >= 0 && (tuneAt < at || tuneAt > at + 1)) { if (Math.abs(at - tuneAt) > 1) chordsOnly = true; tuneAt = at; }
+  }
   press(id, voice(c, near), vel, c, c.degree, true);
 }
 function songKeyFor(rootPc) { // the key to point at: the nearest one to where the hand last played
@@ -1219,9 +1275,14 @@ function songKeyFor(rootPc) { // the key to point at: the nearest one to where t
   const home = lastChordKey != null ? lastChordKey : 60;
   return keys.filter(n => mod(n, 12) === rootPc).reduce((b, n) => b == null || Math.abs(n - home) < Math.abs(b - home) ? n : b, null);
 }
+function songRestart() { // with the beat running, the song starts again after a bar of count-in
+  progPos = 0; songReset();
+  if (beat.running && timedTune()) { beatStop(); beatStart(); }
+  render();
+}
 function setSection(i) {
   const n = songSections().length; if (!n) return;
-  songSec = Math.max(0, Math.min(n - 1, i)); songStep = 0; songLast = -1; render();
+  songSec = Math.max(0, Math.min(n - 1, i)); songReset(); render();
 }
 
 const chordId = c => c.rootPc + ":" + c.tones.slice(1, 3).join(",");
@@ -1610,6 +1671,10 @@ function repeatTick(note, vel) {
 let melodyOver = false;
 function setMelodyOver(on) { melodyOver = on; $("melodyOver").classList.toggle("on", on); document.body.classList.toggle("melody-over", on); render(); }
 function keyDown(note, vel) {
+  if (beat.armed) { // a song's melody starts on its pickup, its first chord on bar 1
+    const tt = !melodyOver && !isBass(note) && timedTune();
+    if (tt) songUpper(note) ? beatStart(beatsPerBar() - tt.pickup) : beatStart(0, beatsPerBar());
+  }
   if (beat.armed) beatStart(); // "Start on first chord": any note starts it, a bass line or a melody too
   if (melodyOver) return press("k" + note, [Math.min(108, snapNearest(note) + 12)], vel, null);
   if (isBass(note)) return bassDown(note, vel);
@@ -1617,9 +1682,13 @@ function keyDown(note, vel) {
   keyDownAt.set(note, performance.now());
   const song = songNow();
   if (song && !songUpper(note)) {
-    const i = songFind(note, song.sec.chords);
+    let i = songFind(note, song.sec.chords);
+    // Strumming: the same chord again before the melody gets to the next one
+    const g = guideNow(song), was = song.sec.chords[songLast];
+    if (i >= 0 && g && !g.due && !chordsOnly && was && was.rootPc === song.sec.chords[i].rootPc) return press("k" + note, voice(was, note), vel, was, was.degree, true);
     return i >= 0 ? songPlay("k" + note, i, note, vel) : press("k" + note, [], vel, null);
   }
+  if (song) tunePlayed(note);
   let mode = note < S.split ? S.lowerMode : S.upperMode;
   if (mode === "lock" && !progSteps().length) mode = "chords"; // nothing to lock to (Free play): each key plays its chord
   if (mode === "lock") return lockDown(note, vel);
@@ -1689,7 +1758,7 @@ const BUTTON_ACTIONS = [
   { id: "nextSong", label: "Song ▶", run: () => stepSong(1) },
   { id: "prevChord", label: "◀ Chord", run: () => stepProg(-1) },
   { id: "nextChord", label: "Chord ▶", run: () => stepProg(1) },
-  { id: "restart", label: "Restart", run: () => { progPos = songStep = 0; songLast = -1; render(); toast("Back to the first chord"); } },
+  { id: "restart", label: "Restart", run: () => { songRestart(); toast("Back to the first chord"); } },
   { id: "tap", label: "Tap tempo", run: () => { tapTempo(); renderKnobs(); toast("Tempo " + S.bpm); } },
   { id: "arp", label: "Arp on/off", run: () => { if (S.arp !== "off") { lastArp = S.arp; S.arp = "off"; } else S.arp = lastArp || "up"; changed("Arp " + (S.arp === "off" ? "off" : S.arp)); } },
   { id: "strum", label: "Strum on/off", run: () => { if (+S.strum) { lastStrum = +S.strum; S.strum = 0; } else S.strum = lastStrum || 40; changed("Strum " + (S.strum ? "on" : "off")); } },
@@ -1915,7 +1984,7 @@ function setup() {
   $("bassOff").onclick = () => { releaseBass(); S.bassSplit = 0; save(); syncUI(); render(); };
   bind("bassSound", t => { releaseBass(); S.bassSound = t.value; });
   bind("bassStyle", t => S.bassStyle = t.value);
-  bind("songKeys", t => { S.songKeys = t.checked; songSec = songStep = 0; songLast = -1; syncUI(); });
+  bind("songKeys", t => { S.songKeys = t.checked; songSec = 0; songReset(); syncUI(); });
   bind("sloppy", t => S.sloppy = t.checked);
   bind("follow", t => S.follow = t.value);
   $("formPreset").onchange = e => {
@@ -1947,12 +2016,12 @@ function setup() {
     if (e.key === "ArrowDown") { e.preventDefault(); stepProg(1); }
     if (e.key === "ArrowUp") { e.preventDefault(); stepProg(-1); }
   });
-  $("prog").addEventListener("change", e => { S.prog = e.target.value.trim(); S.tune = ""; progPos = songSec = songStep = 0; songLast = -1; save(); document.querySelector(".progbox").classList.toggle("empty", !S.prog); render(); });
+  $("prog").addEventListener("change", e => { S.prog = e.target.value.trim(); S.tune = ""; progPos = songSec = 0; songReset(); save(); document.querySelector(".progbox").classList.toggle("empty", !S.prog); render(); });
   $("prog").addEventListener("keydown", e => { if (e.key === "Enter") { e.target.blur(); document.querySelector(".progbox").classList.remove("editing"); } });
   $("progEdit").onclick = () => { const box = document.querySelector(".progbox"), on = box.classList.toggle("editing"); if (on) $("prog").focus(); };
   $("progBack").onclick = () => stepProg(-1);
   $("progFwd").onclick = () => stepProg(1);
-  $("progRestart").onclick = () => { progPos = songStep = 0; songLast = -1; render(); };
+  $("progRestart").onclick = songRestart;
   $("loopRec").onclick = loopRecButton;
   $("loopPlay").onclick = () => { initAudio(); loop.state === "play" ? (loopStop(), loopUI()) : loopPlay(); };
   $("loopClear").onclick = loopClear;
@@ -2286,10 +2355,12 @@ function render() {
   const curStep = steps[progPos % (steps.length || 1)];
   const inPart = (s) => !curStep || curStep.part == null || (s.part === curStep.part && s.pass === curStep.pass);
   renderFormBar(steps, curStep);
+  const g = guideNow(song);
+  document.body.classList.toggle("hastune", !!g);
   const ringing = [...held.values()].some(h => h.chord);
   $("progStrip").innerHTML = (song ? song.secs.map((s, i) => `<button class="secbtn${i === songSec ? " on" : ""}" data-sec="${i}">${esc(s.name)}</button>`).join("") +
     `<span class="secgap"></span>` + song.sec.chords.map((c, i) =>
-      `<button class="chip${ringing && i === songLast ? " held" : i === songStep ? " cur" : ""}" data-slot="${i}" style="--fn:var(${FUNC_VAR[c.func]})">${esc(c.name)}<small>${c.num}</small></button>`).join("") + tuneSheet(song.sec) : "") +
+      `<button class="chip${(g ? i === g.chord : i === songStep) && (!g || g.due) && !(ringing && i === songLast) ? " cur" : ringing && i === songLast ? " held" : g && i === g.chord ? " soon" : ""}" data-slot="${i}" style="--fn:var(${FUNC_VAR[c.func]})">${esc(c.name)}<small>${c.num}</small></button>`).join("") + (g ? tuneSheet(song.sec, g) : "") : "") +
   steps.map((s, i) => !inPart(s) ? "" : (s.label ? `<span class="sec">${esc(s.label)}</span>` : "") +
     `<button class="chip${i === progPos ? " cur" : i < progPos ? " done" : ""}" data-i="${i}" style="--fn:var(${FUNC_VAR[s.chord.func]})">` +
     `${s.chord.name}<small>${s.chord.num}</small></button>`).join("") +
@@ -2328,16 +2399,20 @@ function render() {
   const zone = n => song ? slotOf(n) >= 0 : chordZone(n);
   const keys = [...document.querySelectorAll("#kb [data-n]")].map(el => +el.dataset.n);
   const cands = keys.filter(zone).filter(n => mod(n, 12) === target);
-  const best = song ? (melodyOver ? null : songKeyFor(song.sec.chords[songStep].rootPc)) : target < 0 ? null : nextKeyFor(target);
+  const best = song ? (melodyOver ? null : songKeyFor(song.sec.chords[g ? g.chord : songStep].rootPc)) : target < 0 ? null : nextKeyFor(target);
+  // The melody note's key: lit when it's time, outlined just before
+  const mel = g && !melodyOver ? tuneNotes(song.sec) : [], melNow = mel[g && g.note] ? mel[g.note].n : -1, melSoon = mel[g && g.soon] ? mel[g.soon].n : -1;
   document.querySelectorAll("#kb [data-n]").forEach(el => {
     const n = +el.dataset.n;
+    el.classList.toggle("mtarget", n === melNow && songUpper(n));
+    el.classList.toggle("msoon", n === melSoon && n !== melNow && songUpper(n));
     const slot = slotOf(n), tag = el.querySelector(".slot");
     if (tag) tag.innerHTML = slot >= 0 && !melodyOver ? `${esc(song.sec.chords[slot].name)}` : "";
     el.classList.toggle("out", song && !isBass(n) && !songUpper(n) && !melodyOver ? slot < 0 : !inScale(n));
     el.classList.toggle("zone", zone(n));
     el.classList.toggle("bass", isBass(n));
-    el.classList.toggle("target", n === best);
-    el.classList.toggle("alt", n !== best && cands.includes(n));
+    el.classList.toggle("target", n === best && (!g || g.due));
+    el.classList.toggle("alt", n === best ? !!g && !g.due : cands.includes(n));
     el.classList.toggle("press", held.has("k" + n) || held.has("b" + n) || bassHeld.has(n));
     el.classList.toggle("sound", sounding.has(n));
   });
@@ -2491,18 +2566,21 @@ function beatTick() {
   }
   const now = ctx.currentTime;
   while (beat.ui.length > 1 && beat.ui[1].t <= now) beat.ui.shift();
-  if (beat.ui[0] && beat.ui[0].t <= now) showBeat(beat.ui[0]);
+  if (beat.ui[0] && beat.ui[0].t <= now) { showBeat(beat.ui[0]); guideTick(beat.ui[0]); }
 }
-function beatStart() {
+// from: the beat of the bar to come in on. songOff: how far into the song's melody that is (0 = a bar of count-in)
+function beatStart(from = 0, songOff = 0) {
   drumBus(); ctx.resume();
   beat.armed = false;
   if (beat.running) return showBeat();
-  beat.running = true; beat.step = 0; beat.bar = 0; beat.ui = [];
+  beat.running = true; beat.step = Math.round(from * 4); beat.bar = 0; beat.ui = [];
+  Object.assign(guide, { off: songOff, note: -1, soon: 0, chord: -1, id: "" }); if (timedTune()) songReset();
   beat.next = ctx.currentTime + 0.03;
   beatTick(); beat.timer = setInterval(beatTick, 25);
   showBeat();
 }
 function beatStop() {
+  if (beat.running && timedTune()) { songReset(); setTimeout(render); }
   clearInterval(beat.timer); beat.running = false; beat.armed = false; beat.ui = [];
   if (beat.openHat) { try { beat.openHat.stop(); } catch {} beat.openHat = null; }
   showBeat();
@@ -2535,13 +2613,13 @@ function showBeat(pos) {
 
 // ---------- Set list ----------
 const SONG_FIELDS = ["key", "scale", "sound", "sevenths", "bass", "lowerMode", "upperMode", "split", "prog",
-  "bassSplit", "bassSound", "bassStyle", "sloppy", "songKeys", "songMel", "tune", "words", "follow", "form", "windFlutter", "windStrum", "voiceLead", "strum", "arp", "arpRate", "arpOct",
+  "bassSplit", "bassSound", "bassStyle", "sloppy", "songKeys", "songMel", "tune", "words", "times", "follow", "form", "windFlutter", "windStrum", "voiceLead", "strum", "arp", "arpRate", "arpOct",
   "beatStyle", "bpm", "beatAuto", "beatFills"];
 const songOf = () => Object.fromEntries(SONG_FIELDS.map(f => [f, S[f]]));
 const current = () => S.setlist[S.song];
 function loadSong(i) {
   const song = S.setlist[i]; if (!song) return;
-  S.song = i; progPos = songSec = songStep = 0; songLast = -1;
+  S.song = i; progPos = songSec = 0; songReset();
   SONG_FIELDS.forEach(f => S[f] = f in song ? song[f] : DEFAULTS[f]);
   if (loop.state === "rec") { loop.state = "empty"; loop.events = []; }
   restoreLoop(song);
@@ -2594,13 +2672,13 @@ async function importList(file) {
   } catch { alert("That file isn't a Chord Stage set list."); }
 }
 // Songs that come with the page: written here from songs/ by tools/ready_songs.py
-const READY_SONGS = {"Happy Birthday":{"progression":{"name":"Happy Birthday","rootNote":"C","scale":"Major","recordingOctave":1,"chords":[{"name":"C","role":"Root","notes":[48,55,60,64],"section":"Song"},{"name":"G7","role":"Normal","notes":[43,53,59,62]},{"name":"G7","role":"Normal","notes":[43,53,59,62]},{"name":"C","role":"Normal","notes":[48,55,60,64]},{"name":"C","role":"Normal","notes":[48,55,60,64]},{"name":"F","role":"Normal","notes":[41,53,57,60]},{"name":"C","role":"Normal","notes":[48,55,60,64]},{"name":"G7","role":"Normal","notes":[43,53,59,62]},{"name":"C","role":"Normal","notes":[48,55,60,64]}],"chordStage":{"bpm":100,"beatStyle":"slow34","beatAuto":true,"beatFills":false,"songKeys":true,"form":"","tune":"67.67|69.67.72|71./67.67|69.67.74|72./67.67|79.76.72|71.69./77.77|76.72|74|72","songMel":true,"upperMode":"melody","split":60,"words":"Hap- py birth- day to you Hap- py birth- day to you Hap- py birth- day dear (na- me) Hap- py birth- day to you","rev":3}}},"Gymnopedie No 1":{"progression":{"name":"Gymnopédie No. 1 (Satie)","rootNote":"D","scale":"Major","recordingOctave":1,"chords":[{"name":"Gmaj7","role":"Root","notes":[43,59,62,66],"section":"Intro"},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66],"section":"Theme"},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"F#m","role":"Normal","notes":[42,57,61,66],"section":"Middle"},{"name":"Bm","role":"Normal","notes":[35,59,62,66]},{"name":"Em","role":"Normal","notes":[40,55,59]},{"name":"Em7","role":"Normal","notes":[40,59,62,67]},{"name":"Dm","role":"Normal","notes":[38,53,57,62]},{"name":"Am","role":"Normal","notes":[33,57,60,64]},{"name":"Em/D","role":"Normal","notes":[38,55,59,64]},{"name":"Em7/D","role":"Normal","notes":[38,50,55,59,64]},{"name":"Am/D","role":"Normal","notes":[38,48,52,57,62]},{"name":"D7","role":"Normal","notes":[38,48,54,57,62]},{"name":"Dm7","role":"Normal","notes":[38,57,60,65]},{"name":"Am/D","role":"Normal","notes":[38,57,60,64]},{"name":"Em7/D","role":"Normal","notes":[38,50,55,59,64]},{"name":"Am/D","role":"Normal","notes":[38,48,52,57,62]},{"name":"D7","role":"Normal","notes":[38,48,54,57,62]},{"name":"Em","role":"Normal","notes":[40,59,64,67],"section":"Ending 1"},{"name":"F#m","role":"Normal","notes":[42,57,61,66]},{"name":"Bm","role":"Normal","notes":[35,59,62,66]},{"name":"A/E","role":"Normal","notes":[40,61,64,69]},{"name":"F#m7/E","role":"Normal","notes":[40,57,61,66,69]},{"name":"Em7","role":"Normal","notes":[40,47,52,59,62,67]},{"name":"Am7","role":"Normal","notes":[45,55,60,64,69,72]},{"name":"D","role":"Normal","notes":[38,45,50,62,66,69,74]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66],"section":"Again"},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66],"section":"Theme"},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"F#m","role":"Normal","notes":[42,57,61,66],"section":"Middle"},{"name":"Bm","role":"Normal","notes":[35,59,62,66]},{"name":"Em","role":"Normal","notes":[40,55,59]},{"name":"Em7","role":"Normal","notes":[40,59,62,67]},{"name":"Dm","role":"Normal","notes":[38,53,57,62]},{"name":"Am","role":"Normal","notes":[33,57,60,64]},{"name":"Em/D","role":"Normal","notes":[38,55,59,64]},{"name":"Em7/D","role":"Normal","notes":[38,50,55,59,64]},{"name":"Am/D","role":"Normal","notes":[38,48,52,57,62]},{"name":"D7","role":"Normal","notes":[38,48,54,57,62]},{"name":"Dm7","role":"Normal","notes":[38,57,60,65]},{"name":"Am/D","role":"Normal","notes":[38,57,60,64]},{"name":"Em7/D","role":"Normal","notes":[38,50,55,59,64]},{"name":"Am/D","role":"Normal","notes":[38,48,52,57,62]},{"name":"D7","role":"Normal","notes":[38,48,54,57,62]},{"name":"Em","role":"Normal","notes":[40,59,64,67],"section":"Final ending"},{"name":"Dm/E","role":"Normal","notes":[40,57,62,65,69]},{"name":"F/E","role":"Normal","notes":[40,57,60,65]},{"name":"Am/E","role":"Normal","notes":[40,60,64,69]},{"name":"F/E","role":"Normal","notes":[40,57,60,65,69]},{"name":"Em7","role":"Normal","notes":[40,47,52,59,62,67]},{"name":"Am7","role":"Normal","notes":[45,55,60,64,69,72]},{"name":"Dm","role":"Normal","notes":[38,45,50,62,65,69,74]}],"chordStage":{"bpm":70,"beatStyle":"slow34","beatAuto":true,"beatFills":false,"sound":"piano","sevenths":true}}}};
+const READY_SONGS = {"Happy Birthday":{"progression":{"name":"Happy Birthday","rootNote":"C","scale":"Major","recordingOctave":1,"chords":[{"name":"C","role":"Root","notes":[48,55,60,64],"section":"Song"},{"name":"G7","role":"Normal","notes":[43,53,59,62]},{"name":"G7","role":"Normal","notes":[43,53,59,62]},{"name":"C","role":"Normal","notes":[48,55,60,64]},{"name":"C","role":"Normal","notes":[48,55,60,64]},{"name":"F","role":"Normal","notes":[41,53,57,60]},{"name":"C","role":"Normal","notes":[48,55,60,64]},{"name":"G7","role":"Normal","notes":[43,53,59,62]},{"name":"C","role":"Normal","notes":[48,55,60,64]}],"chordStage":{"bpm":100,"beatStyle":"slow34","beatAuto":true,"beatFills":false,"songKeys":true,"form":"","tune":"67.67|69.67.72|71./67.67|69.67.74|72./67.67|79.76.72|71.69./77.77|76.72|74|72","songMel":true,"upperMode":"melody","split":60,"words":"Hap- py birth- day to you Hap- py birth- day to you Hap- py birth- day dear (na- me) Hap- py birth- day to you","rev":4,"times":".5 .5 1 1 1 2 .5 .5 1 1 1 2 .5 .5 1 1 1 1 1 .5 .5 1 1 1 2"}}},"Gymnopedie No 1":{"progression":{"name":"Gymnopédie No. 1 (Satie)","rootNote":"D","scale":"Major","recordingOctave":1,"chords":[{"name":"Gmaj7","role":"Root","notes":[43,59,62,66],"section":"Intro"},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66],"section":"Theme"},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"F#m","role":"Normal","notes":[42,57,61,66],"section":"Middle"},{"name":"Bm","role":"Normal","notes":[35,59,62,66]},{"name":"Em","role":"Normal","notes":[40,55,59]},{"name":"Em7","role":"Normal","notes":[40,59,62,67]},{"name":"Dm","role":"Normal","notes":[38,53,57,62]},{"name":"Am","role":"Normal","notes":[33,57,60,64]},{"name":"Em/D","role":"Normal","notes":[38,55,59,64]},{"name":"Em7/D","role":"Normal","notes":[38,50,55,59,64]},{"name":"Am/D","role":"Normal","notes":[38,48,52,57,62]},{"name":"D7","role":"Normal","notes":[38,48,54,57,62]},{"name":"Dm7","role":"Normal","notes":[38,57,60,65]},{"name":"Am/D","role":"Normal","notes":[38,57,60,64]},{"name":"Em7/D","role":"Normal","notes":[38,50,55,59,64]},{"name":"Am/D","role":"Normal","notes":[38,48,52,57,62]},{"name":"D7","role":"Normal","notes":[38,48,54,57,62]},{"name":"Em","role":"Normal","notes":[40,59,64,67],"section":"Ending 1"},{"name":"F#m","role":"Normal","notes":[42,57,61,66]},{"name":"Bm","role":"Normal","notes":[35,59,62,66]},{"name":"A/E","role":"Normal","notes":[40,61,64,69]},{"name":"F#m7/E","role":"Normal","notes":[40,57,61,66,69]},{"name":"Em7","role":"Normal","notes":[40,47,52,59,62,67]},{"name":"Am7","role":"Normal","notes":[45,55,60,64,69,72]},{"name":"D","role":"Normal","notes":[38,45,50,62,66,69,74]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66],"section":"Again"},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66],"section":"Theme"},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"Gmaj7","role":"Normal","notes":[43,59,62,66]},{"name":"Dmaj7","role":"Normal","notes":[38,57,61,66]},{"name":"F#m","role":"Normal","notes":[42,57,61,66],"section":"Middle"},{"name":"Bm","role":"Normal","notes":[35,59,62,66]},{"name":"Em","role":"Normal","notes":[40,55,59]},{"name":"Em7","role":"Normal","notes":[40,59,62,67]},{"name":"Dm","role":"Normal","notes":[38,53,57,62]},{"name":"Am","role":"Normal","notes":[33,57,60,64]},{"name":"Em/D","role":"Normal","notes":[38,55,59,64]},{"name":"Em7/D","role":"Normal","notes":[38,50,55,59,64]},{"name":"Am/D","role":"Normal","notes":[38,48,52,57,62]},{"name":"D7","role":"Normal","notes":[38,48,54,57,62]},{"name":"Dm7","role":"Normal","notes":[38,57,60,65]},{"name":"Am/D","role":"Normal","notes":[38,57,60,64]},{"name":"Em7/D","role":"Normal","notes":[38,50,55,59,64]},{"name":"Am/D","role":"Normal","notes":[38,48,52,57,62]},{"name":"D7","role":"Normal","notes":[38,48,54,57,62]},{"name":"Em","role":"Normal","notes":[40,59,64,67],"section":"Final ending"},{"name":"Dm/E","role":"Normal","notes":[40,57,62,65,69]},{"name":"F/E","role":"Normal","notes":[40,57,60,65]},{"name":"Am/E","role":"Normal","notes":[40,60,64,69]},{"name":"F/E","role":"Normal","notes":[40,57,60,65,69]},{"name":"Em7","role":"Normal","notes":[40,47,52,59,62,67]},{"name":"Am7","role":"Normal","notes":[45,55,60,64,69,72]},{"name":"Dm","role":"Normal","notes":[38,45,50,62,65,69,74]}],"chordStage":{"bpm":70,"beatStyle":"slow34","beatAuto":true,"beatFills":false,"sound":"piano","sevenths":true}}}};
 const readyRev = n => (READY_SONGS[n].progression.chordStage || {}).rev || 0;
 const readySong = n => ({ ...progressionSong(READY_SONGS[n], n), file: n, rev: readyRev(n) });
 // Bring a ready-made song in the set list up to date: chords, melody and keys. Sound, tempo and beat stay as they are
 function refreshReady(old) {
   const song = readySong(old.file);
-  for (const f of ["key", "scale", "prog", "tune", "words", "songKeys", "songMel", "upperMode", "split", "form", "rev"]) old[f] = song[f];
+  for (const f of ["key", "scale", "prog", "tune", "words", "times", "songKeys", "songMel", "upperMode", "split", "form", "rev"]) old[f] = song[f];
 }
 function refreshOldReady() { // when the page opens: only songs that have changed since they were added
   let cur = false;
@@ -2636,7 +2714,7 @@ function progressionSong(json, fileName) {
   for (const f of SONG_FIELDS) if (f in cs && typeof cs[f] === typeof DEFAULTS[f]) extra[f] = cs[f];
   if (extra.beatStyle && !BEATS[extra.beatStyle]) delete extra.beatStyle;
   if (extra.sound && !SOUNDS[extra.sound]) delete extra.sound;
-  return { name, ...songOf(), tune: "", words: "", songMel: false, key, scale, sevenths, prog, sloppy: true, form: S.defaultForm ?? "", ...extra }; // most MPC chords are outside the key
+  return { name, ...songOf(), tune: "", words: "", times: "", songMel: false, key, scale, sevenths, prog, sloppy: true, form: S.defaultForm ?? "", ...extra }; // most MPC chords are outside the key
 }
 // An MPC .mpcpattern is the notes as played (960 ticks per beat). Find the chord in each half bar, name it,
 // keep its voicing, guess the key, and hand it to the .progression importer.

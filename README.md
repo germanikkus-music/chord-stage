@@ -116,6 +116,7 @@ Tick **Song keys** (next to the progression) to play a song's sections in any or
 - **Chords that share a root take turns in song order:** if the section goes Bbmaj7, Bb6, Am7, the Bb key plays Bbmaj7 and then Bb6. The name on the key is the one it plays next.
 - The next chord in the song pulses green, but you can play any of them; the song carries on from the chord you played. **Restart** goes back to the section's first chord.
 - **Melody at the same time:** set **Upper keys** to Melody (or Free) while Song keys is on. Keys from **Split at** (⚙ Settings › Keys setup) up then play single notes, and the chords stay below. Otherwise the whole keyboard plays chords. Saved with each song.
+- **Lights for a song with a melody** (Happy Birthday): the melody note to play is blue and its key is marked R; the chord to play is green and its key is marked L. Without the beat they wait for you to play each one. With **▶ Beat** they move in time, looping the song: with **Start on first note** ticked it comes in on your first note, otherwise after a count-in. An outline shows what's coming next.
 - Bass keys, Melody over, the Beat and the loop recorder work as usual. Song form and Chords move don't apply, so they're hidden. You can also hold a chord button on the screen to hear it.
 - It's saved with the song. Files made from sheet music with the MPC plugin's `chart2progression.py` turn it on by themselves and set the Beat's BPM from the chart.
 
@@ -226,7 +227,7 @@ Its notes always play one note at a time in the wind voice. They never trigger c
 
 - **Gymnopedie No 1.progression**: Satie's Gymnopédie No. 1, all 78 bars (with the repeat and both endings) and Satie's own left-hand voicings. Chords were read from the public-domain [Mutopia Project](https://www.mutopiaproject.org) edition. It loads in D major at 70 BPM with the Slow 3/4 beat, waiting for your first chord. Play the chords with Chord lock (one key per bar) and the melody on the upper keys.
 
-A `.progression` file may carry an optional `chordStage` block (`bpm`, `beatStyle`, `beatAuto`, `sound`, `songKeys`, `songMel`, `tune`, …) and a `section` name per chord; MPC's own files simply don't have them. `tune` is the melody that Song keys shows: MIDI note numbers with dots between notes and `|` between chords, starting with the pickup; `/` before a note starts a new line (`67.67|69.67.72|71./67.67`). `words` has one word or syllable per note. A ready-made song also has `rev`: raise it when you change the song, and set lists that already have it update when the page opens.
+A `.progression` file may carry an optional `chordStage` block (`bpm`, `beatStyle`, `beatAuto`, `sound`, `songKeys`, `songMel`, `tune`, …) and a `section` name per chord; MPC's own files simply don't have them. `tune` is the melody that Song keys shows: MIDI note numbers with dots between notes and `|` between chords, starting with the pickup; `/` before a note starts a new line (`67.67|69.67.72|71./67.67`). `words` has one word or syllable per note, `times` the beats each note lasts (the lights need it to run with the beat). A ready-made song also has `rev`: raise it when you change the song, and set lists that already have it update when the page opens.
 
 ## Install (Android, Mac)
 
