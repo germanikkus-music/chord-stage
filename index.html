@@ -201,13 +201,12 @@
   .secgap { flex-basis: 100%; height: 0; }
   .chip.held { background: var(--fn); color: #0d0f14; border-color: var(--hot); }
   .chip.held small { color: #0d0f14; }
-  .songkeys .formrow, .songkeys #progBack, .songkeys #progFwd, .songkeys #progRestart, .songkeys .sloppylbl { display: none !important; }
+  .songkeys .formrow, .songkeys #progBack, .songkeys #progFwd, .songkeys .sloppylbl { display: none !important; }
   #kb .slot { position: absolute; left: 0; right: 0; bottom: 15px; text-align: center; color: #0d0f14; font-weight: 800;
     font-size: clamp(8px, .95vw, 14px); pointer-events: none; white-space: nowrap; }
-  #kb .slot small { display: block; font-size: .75em; font-weight: 600; opacity: .65; }
+  #kb .bk .slot { writing-mode: vertical-rl; margin: 0 auto; left: 0; right: 0; bottom: 8px; line-height: 1; display: flex; align-items: center; color: #fff; font-size: 12px; }
   .songkeys .wk .lbl { bottom: 0; }
   body.compact.songkeys #progStrip { flex-wrap: wrap !important; overflow: visible; }
-  body.compact.songkeys #firstKey { display: none; }
   .songhint, .songkeys .keyhint { display: none; }
   .songkeys .songhint { display: inline; }
   .formrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
@@ -466,9 +465,7 @@
     <button id="progBack" title="Back one chord (↑)">◀</button>
     <button id="progRestart" title="Back to the first chord">Restart</button>
     <button id="progFwd" title="Skip ahead one chord (↓)">▶</button>
-    <label class="toggle songkeyslbl" title="Play the song freely: each section's chords sit on the white keys in song order, first chord on the first key"><input type="checkbox" id="songKeys"> Song keys</label>
-    <select id="firstKey" title="The key that plays the section's first chord">
-      <option value="24">First key C1</option><option value="36">First key C2</option><option value="48">First key C3</option><option value="60">First key C4</option><option value="72">First key C5</option></select>
+    <label class="toggle songkeyslbl" title="Play the song's sections freely: every chord plays from its own root key. Chords that share a root take turns in song order"><input type="checkbox" id="songKeys"> Song keys</label>
     <label class="toggle sloppylbl" title="Any chord key on the next chord's root plays that exact chord from the progression"><input type="checkbox" id="sloppy"> Sloppy mode</label>
   </div>
   <div class="formrow">
@@ -508,7 +505,7 @@
 </div>
 
 <div class="kbwrap">
-  <div class="kbhead"><span><button id="showRec" title="Show Aerophone fingerings instead of the keyboard">Aerophone fingering</button> <span class="songhint">Each white key plays the chord written on it · grey and black keys are silent</span><span class="keyhint">Gold underline = bass keys · blue underline = chord keys · <b style="color:#4ade80">pulsing green L = press this for the next chord</b> (dashed = same note, other octave) · grey keys = outside the key (get corrected)</span></span><span id="range"></span></div>
+  <div class="kbhead"><span><button id="showRec" title="Show Aerophone fingerings instead of the keyboard">Aerophone fingering</button> <span class="songhint">Each key plays the chord written on it, by its root · <b style="color:#4ade80">pulsing green L = next chord in the song</b> · keys with no name are silent</span><span class="keyhint">Gold underline = bass keys · blue underline = chord keys · <b style="color:#4ade80">pulsing green L = press this for the next chord</b> (dashed = same note, other octave) · grey keys = outside the key (get corrected)</span></span><span id="range"></span></div>
   <div id="kb"></div>
 </div>
 <div class="kbwrap" id="recWrap" hidden>
@@ -624,7 +621,7 @@ const sameSet = (a, b) => a.length === b.length && a.every((x, i) => x === b[i])
 
 const DEFAULTS = { windFlutter: "off", windStrum: 0, defaultForm: "Main x2, Bridge, Main -2, Main", follow: "play", theme: "neon", skinDim: 0.35, skinGlass: 0.6, skinFit: "cover", key: 0, scale: "major", sound: "epiano", lowerMode: "chords", upperMode: "melody",
   split: 60, sevenths: false, bass: true, out: "", internal: true, setlist: [], song: -1, prog: "",
-  bassSplit: 0, bassSound: "piano", bassStyle: "single", sloppy: false, songKeys: false, firstKey: 48,
+  bassSplit: 0, bassSound: "piano", bassStyle: "single", sloppy: false, songKeys: false,
   windSound: "recorder", windOct: 0, windCal: 0, windChords: "silent", inst: "piano",
   stage: false, form: "", voiceLead: true, strum: 0, arp: "off", arpRate: 4, arpOct: 1, beatStyle: "neosoul", bpm: 84, beatAuto: false, beatFills: true, beatLevel: 0.7, beatMidi: false }; // bassSplit: keys below it play bass (0 = off)
 const S = load(DEFAULTS);
@@ -1153,11 +1150,10 @@ function progSteps() {
   });
   return out.length ? out : base;
 }
-// ---------- Song keys: play a song freely instead of stepping through it ----------
-// Each section's different chords sit on the white keys in song order, starting at First key (a C).
-// Up to 7 chords repeat in every octave, 8 to 14 every two octaves, more run on up the keyboard.
-// The same layout as the FREE page of the MPC plugin.
-let songSec = 0;
+// ---------- Song keys: play a song's sections freely, each chord from its own root key ----------
+// Bbmaj7 plays from Bb. The plain letter (B) plays it too, when no chord of the section has that root.
+// Chords that share a root (Bbmaj7, Bb6, Bb) take turns: the key plays whichever comes next in the song.
+let songSec = 0, songStep = 0, songLast = -1; // section, the next chord in it, the chord played last
 function songSections() {
   const secs = []; let cur = null;
   for (const st of parseProg(S.prog || "").steps) {
@@ -1166,7 +1162,7 @@ function songSections() {
       cur = secs.find(s => s.name.toLowerCase() === name.toLowerCase());
       if (!cur) secs.push(cur = { name, chords: [] });
     }
-    if (!cur.chords.some(c => c.name === st.chord.name)) cur.chords.push(st.chord);
+    cur.chords.push(st.chord);
   }
   return secs;
 }
@@ -1174,19 +1170,30 @@ function songSections() {
 function songNow() {
   if (!S.songKeys) return null;
   const secs = songSections(); if (!secs.length) return null;
-  songSec = Math.min(songSec, secs.length - 1);
+  songSec = Math.min(songSec, secs.length - 1); songStep %= secs[songSec].chords.length;
   return { secs, sec: secs[songSec] };
 }
-const WHITE_OF_PC = { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 };
-function songSlot(note, count) { // which of the section's chords this key plays, or -1
-  const w = WHITE_OF_PC[mod(note, 12)]; if (w == null) return -1;
-  let i = Math.floor((note - S.firstKey) / 12) * 7 + w;
-  if (count <= 7) i = mod(i, 7); else if (count <= 14) i = mod(i, 14);
-  return i >= 0 && i < count ? i : -1;
+function songFind(note, chords) { // the place in the section of the chord this key plays, or -1
+  const pc = mod(note, 12), find = ok => {
+    for (let k = 0; k < chords.length; k++) { const i = (songStep + k) % chords.length; if (ok(chords[i])) return i; }
+    return -1;
+  };
+  const own = find(c => c.rootPc === pc);
+  return own >= 0 ? own : find(c => LETTER[c.name[0]] === pc);
+}
+function songPlay(id, i, near, vel) {
+  const { sec } = songNow(), c = sec.chords[i];
+  songLast = i; songStep = (i + 1) % sec.chords.length;
+  press(id, voice(c, near), vel, c, c.degree, true);
+}
+function songKeyFor(rootPc) { // the key to point at: the nearest one to where the hand last played
+  const keys = [...document.querySelectorAll("#kb [data-n]")].map(el => +el.dataset.n).filter(n => !isBass(n));
+  const home = lastChordKey != null ? lastChordKey : 60;
+  return keys.filter(n => mod(n, 12) === rootPc).reduce((b, n) => b == null || Math.abs(n - home) < Math.abs(b - home) ? n : b, null);
 }
 function setSection(i) {
   const n = songSections().length; if (!n) return;
-  songSec = Math.max(0, Math.min(n - 1, i)); render();
+  songSec = Math.max(0, Math.min(n - 1, i)); songStep = 0; songLast = -1; render();
 }
 
 const chordId = c => c.rootPc + ":" + c.tones.slice(1, 3).join(",");
@@ -1582,8 +1589,8 @@ function keyDown(note, vel) {
   keyDownAt.set(note, performance.now());
   const song = songNow();
   if (song) {
-    const c = song.sec.chords[songSlot(note, song.sec.chords.length)];
-    return c ? press("k" + note, voice(c, note), vel, c, c.degree, true) : press("k" + note, [], vel, null);
+    const i = songFind(note, song.sec.chords);
+    return i >= 0 ? songPlay("k" + note, i, note, vel) : press("k" + note, [], vel, null);
   }
   let mode = note < S.split ? S.lowerMode : S.upperMode;
   if (mode === "lock" && !progSteps().length) mode = "chords"; // nothing to lock to (Free play): each key plays its chord
@@ -1654,7 +1661,7 @@ const BUTTON_ACTIONS = [
   { id: "nextSong", label: "Song ▶", run: () => stepSong(1) },
   { id: "prevChord", label: "◀ Chord", run: () => stepProg(-1) },
   { id: "nextChord", label: "Chord ▶", run: () => stepProg(1) },
-  { id: "restart", label: "Restart", run: () => { progPos = 0; songSec = 0; render(); toast(songNow() ? "Back to the first section" : "Back to the first chord"); } },
+  { id: "restart", label: "Restart", run: () => { progPos = songStep = 0; songLast = -1; render(); toast("Back to the first chord"); } },
   { id: "tap", label: "Tap tempo", run: () => { tapTempo(); renderKnobs(); toast("Tempo " + S.bpm); } },
   { id: "arp", label: "Arp on/off", run: () => { if (S.arp !== "off") { lastArp = S.arp; S.arp = "off"; } else S.arp = lastArp || "up"; changed("Arp " + (S.arp === "off" ? "off" : S.arp)); } },
   { id: "strum", label: "Strum on/off", run: () => { if (+S.strum) { lastStrum = +S.strum; S.strum = 0; } else S.strum = lastStrum || 40; changed("Strum " + (S.strum ? "on" : "off")); } },
@@ -1827,7 +1834,7 @@ function syncUI() {
   $("bassSound").hidden = $("bassStyle").hidden = false; // always there to pick, even before a bass zone is set
   $("prog").value = S.prog;
   document.querySelector(".progbox").classList.toggle("empty", !S.prog);
-  $("sloppy").checked = S.sloppy; $("songKeys").checked = S.songKeys; $("firstKey").value = String(S.firstKey); $("follow").value = S.follow || "play";
+  $("sloppy").checked = S.sloppy; $("songKeys").checked = S.songKeys; $("follow").value = S.follow || "play";
   $("form").value = S.form || "";
   const preset = Object.keys(FORMS).find(k => FORMS[k] === (S.form || "")) || "custom";
   $("formPreset").value = preset; document.querySelector(".formrow").classList.toggle("custom", preset === "custom");
@@ -1875,8 +1882,7 @@ function setup() {
   $("bassOff").onclick = () => { releaseBass(); S.bassSplit = 0; save(); syncUI(); render(); };
   bind("bassSound", t => { releaseBass(); S.bassSound = t.value; });
   bind("bassStyle", t => S.bassStyle = t.value);
-  bind("songKeys", t => { S.songKeys = t.checked; songSec = 0; });
-  bind("firstKey", t => S.firstKey = +t.value);
+  bind("songKeys", t => { S.songKeys = t.checked; songSec = songStep = 0; songLast = -1; });
   bind("sloppy", t => S.sloppy = t.checked);
   bind("follow", t => S.follow = t.value);
   $("formPreset").onchange = e => {
@@ -1908,12 +1914,12 @@ function setup() {
     if (e.key === "ArrowDown") { e.preventDefault(); stepProg(1); }
     if (e.key === "ArrowUp") { e.preventDefault(); stepProg(-1); }
   });
-  $("prog").addEventListener("change", e => { S.prog = e.target.value.trim(); progPos = 0; songSec = 0; save(); document.querySelector(".progbox").classList.toggle("empty", !S.prog); render(); });
+  $("prog").addEventListener("change", e => { S.prog = e.target.value.trim(); progPos = songSec = songStep = 0; songLast = -1; save(); document.querySelector(".progbox").classList.toggle("empty", !S.prog); render(); });
   $("prog").addEventListener("keydown", e => { if (e.key === "Enter") { e.target.blur(); document.querySelector(".progbox").classList.remove("editing"); } });
   $("progEdit").onclick = () => { const box = document.querySelector(".progbox"), on = box.classList.toggle("editing"); if (on) $("prog").focus(); };
   $("progBack").onclick = () => stepProg(-1);
   $("progFwd").onclick = () => stepProg(1);
-  $("progRestart").onclick = () => { progPos = 0; render(); };
+  $("progRestart").onclick = () => { progPos = songStep = 0; songLast = -1; render(); };
   $("loopRec").onclick = loopRecButton;
   $("loopPlay").onclick = () => { initAudio(); loop.state === "play" ? (loopStop(), loopUI()) : loopPlay(); };
   $("loopClear").onclick = loopClear;
@@ -1924,7 +1930,7 @@ function setup() {
   $("progStrip").addEventListener("pointerdown", e => {
     const c = e.target.closest("[data-slot]"), song = songNow(); if (!c || !song) return;
     e.preventDefault(); initAudio(); ctx.resume();
-    const ch = song.sec.chords[+c.dataset.slot]; if (ch) press("mSong", voice(ch, 60), 100, ch, ch.degree, true);
+    if (song.sec.chords[+c.dataset.slot]) songPlay("mSong", +c.dataset.slot, 60, 100);
   });
   addEventListener("pointerup", () => { if (held.has("mSong")) release("mSong"); });
   addEventListener("pointercancel", () => { if (held.has("mSong")) release("mSong"); });
@@ -2218,7 +2224,6 @@ function render() {
   const lit = new Set([...held.values()].filter(h => h.chord).map(h => h.tile));
   const song = songNow(), { bad } = parseProg(S.prog || ""), steps = song ? [] : progSteps();
   document.body.classList.toggle("songkeys", !!song);
-  $("firstKey").hidden = !song;
   const want = steps.length ? steps[progPos % steps.length] : null, after = steps.length > 1 ? steps[(progPos + 1) % steps.length] : null;
   // With a progression, only the chord that comes next gets the outline
   const next = song ? [] : want ? (want.chord.degree >= 0 ? [want.chord.degree] : []) : lastChord == null ? [] : NEXT[lastChord];
@@ -2240,10 +2245,10 @@ function render() {
   const curStep = steps[progPos % (steps.length || 1)];
   const inPart = (s) => !curStep || curStep.part == null || (s.part === curStep.part && s.pass === curStep.pass);
   renderFormBar(steps, curStep);
-  const heldChords = new Set([...held.values()].map(h => h.chord && h.chord.name).filter(Boolean));
+  const ringing = [...held.values()].some(h => h.chord);
   $("progStrip").innerHTML = (song ? song.secs.map((s, i) => `<button class="secbtn${i === songSec ? " on" : ""}" data-sec="${i}">${esc(s.name)}</button>`).join("") +
     `<span class="secgap"></span>` + song.sec.chords.map((c, i) =>
-      `<button class="chip${heldChords.has(c.name) ? " held" : ""}" data-slot="${i}" style="--fn:var(${FUNC_VAR[c.func]})">${esc(c.name)}<small>${i + 1}</small></button>`).join("") : "") +
+      `<button class="chip${ringing && i === songLast ? " held" : i === songStep ? " cur" : ""}" data-slot="${i}" style="--fn:var(${FUNC_VAR[c.func]})">${esc(c.name)}<small>${c.num}</small></button>`).join("") : "") +
   steps.map((s, i) => !inPart(s) ? "" : (s.label ? `<span class="sec">${esc(s.label)}</span>` : "") +
     `<button class="chip${i === progPos ? " cur" : i < progPos ? " done" : ""}" data-i="${i}" style="--fn:var(${FUNC_VAR[s.chord.func]})">` +
     `${s.chord.name}<small>${s.chord.num}</small></button>`).join("") +
@@ -2271,22 +2276,22 @@ function render() {
       `<button class="usekey" data-k="${mism.k}" data-sc="${mism.sc}">Use ${KEYS[mism.k]} (keep chords)</button><br>` : "") +
     (melodyOver ? `<span class="press" style="color:var(--accent)">🎵 Melody over is on: keys play single notes</span><br>` : "") + `<b>${KEYS[S.key]} ${SCALES[S.scale].name}</b>` +
     (want ? `${following() && beat.running ? "This bar" : "Up next"}: <b>${want.chord.name}</b>${S.inst === "horn" ? (S.windChords === "fingers" ? `<span class="press">Finger ${SHARP[fingerFor(want.chord)]}</span>` : S.windChords === "off" ? "" : `<span class="press">Blow ${rootLabel(want.chord)}</span>`) : `<span class="press">Press ${pressTxt}</span>${playsFromKeys(want.chord) ? noReach : " (turn on Sloppy mode or Chord lock)"}`}<br>${after ? "then " + after.chord.name : ""}`
-      : song ? `${esc(song.sec.name)}: <b>${song.sec.chords.length} chord${song.sec.chords.length > 1 ? "s" : ""}</b>First chord on <span class="press">${noteName(S.firstKey)}</span>`
+      : song ? `${esc(song.sec.name)}, up next: <b>${esc(song.sec.chords[songStep].name)}</b><span class="press">Press ${rootLabel(song.sec.chords[songStep])}</span>`
       : next.length ? "Try next: " + next.map(d => chords[d].name).join(" · ") : "Play a chord to see what fits next") +
     (windNote != null ? `<br>Aerophone: <b>${noteName(windNote)}</b>` : "") +
     (bassNotes().length ? `<br>${S.bassSound === "piano" ? "Left hand" : "Bass"}: ${bassNotes().map(noteName).join(" ")}` : "");
 
   // Keyboard highlights; the green box marks the keys for the next chord
   const target = want && playsFromKeys(want.chord) ? want.chord.rootPc : -1;
-  const slotOf = n => song && !isBass(n) ? songSlot(n, song.sec.chords.length) : -1;
+  const slotOf = n => song && !isBass(n) ? songFind(n, song.sec.chords) : -1;
   const zone = n => song ? slotOf(n) >= 0 : chordZone(n);
   const keys = [...document.querySelectorAll("#kb [data-n]")].map(el => +el.dataset.n);
   const cands = keys.filter(zone).filter(n => mod(n, 12) === target);
-  const best = target < 0 ? null : nextKeyFor(target);
+  const best = song ? (melodyOver ? null : songKeyFor(song.sec.chords[songStep].rootPc)) : target < 0 ? null : nextKeyFor(target);
   document.querySelectorAll("#kb [data-n]").forEach(el => {
     const n = +el.dataset.n;
     const slot = slotOf(n), tag = el.querySelector(".slot");
-    if (tag) tag.innerHTML = slot >= 0 && !melodyOver ? `${esc(song.sec.chords[slot].name)}<small>${slot + 1}</small>` : "";
+    if (tag) tag.innerHTML = slot >= 0 && !melodyOver ? `${esc(song.sec.chords[slot].name)}` : "";
     el.classList.toggle("out", song && !isBass(n) && !melodyOver ? slot < 0 : !inScale(n));
     el.classList.toggle("zone", zone(n));
     el.classList.toggle("bass", isBass(n));
@@ -2313,7 +2318,7 @@ function buildKeyboard() {
     const wi = whites.filter(x => x < n).length;
     el.style.left = (black ? wi * w - w * 0.3 : wi * w) + "%";
     el.style.width = (black ? w * 0.6 : w) + "%";
-    el.innerHTML = '<div class="dot"></div>' + (black ? "" : '<div class="slot"></div>') + (!black && mod(n, 12) === 0 ? `<div class="lbl">C${n / 12 - 1}</div>` : "");
+    el.innerHTML = '<div class="dot"></div>' + '<div class="slot"></div>' + (!black && mod(n, 12) === 0 ? `<div class="lbl">C${n / 12 - 1}</div>` : "");
     kb.appendChild(el);
   }
   $("range").textContent = noteName(lo) + " – " + noteName(hi);
@@ -2495,7 +2500,7 @@ const songOf = () => Object.fromEntries(SONG_FIELDS.map(f => [f, S[f]]));
 const current = () => S.setlist[S.song];
 function loadSong(i) {
   const song = S.setlist[i]; if (!song) return;
-  S.song = i; progPos = 0; songSec = 0;
+  S.song = i; progPos = songSec = songStep = 0; songLast = -1;
   SONG_FIELDS.forEach(f => S[f] = f in song ? song[f] : DEFAULTS[f]);
   if (loop.state === "rec") { loop.state = "empty"; loop.events = []; }
   restoreLoop(song);

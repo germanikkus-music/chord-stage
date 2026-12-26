@@ -109,11 +109,12 @@ The song bar shows the song's position in the set list, its name, a badge with i
 
 ## Song keys: play a song freely
 
-Tick **Song keys** (next to the progression) to play a song's chords in any order instead of stepping through them. It's the same layout as the FREE page of the MPC plugin.
+Tick **Song keys** (next to the progression) to play a song's sections in any order, with every chord on its own root key.
 
 - **Section buttons** (Verse, Chorus, Bridge…) come from the `[Section]` names in the chart. Click one, or use ↑ ↓ or the MPK's ◀ Chord / Chord ▶ buttons. A chart without section names is one section, "Song".
-- **White keys play the section's chords in song order:** the first chord on the first key, the next chord on the next key. Each different chord appears once, and its name is written on the key. Up to 7 chords repeat in every octave, 8 to 14 repeat every two octaves. Black keys and spare white keys are silent.
-- **First key** picks which C plays the first chord. Change it if your keyboard's lowest C is a different one.
+- **Each chord plays from its root:** Bbmaj7 from Bb, Am7 from A, in any octave. The plain letter works too (B for Bbmaj7) unless the section has a chord on that note. Slash chords use the chord's root, not the bass (Dm/C from D). Other keys are silent.
+- **Chords that share a root take turns in song order:** if the section goes Bbmaj7, Bb6, Am7, the Bb key plays Bbmaj7 and then Bb6. The name on the key is the one it plays next.
+- The next chord in the song pulses green, but you can play any of them; the song carries on from the chord you played. **Restart** goes back to the section's first chord.
 - Bass keys, Melody over, the Beat and the loop recorder work as usual. Song form and Chords move don't apply, so they're hidden. You can also hold a chord button on the screen to hear it.
 - It's saved with the song. Files made from sheet music with the MPC plugin's `chart2progression.py` turn it on by themselves and set the Beat's BPM from the chart.
 
