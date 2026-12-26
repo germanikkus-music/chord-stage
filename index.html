@@ -199,6 +199,9 @@
   .secbtn { font-weight: 800; font-size: 15px; padding: 10px 14px; border: 2px solid var(--line); }
   .secbtn.on { background: var(--accent); color: #0d0f14; border-color: var(--hot); }
   .sheet { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 6px; }
+  #aids { display: none; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; } .hastune #aids { display: flex; }
+  #aids .aidlbl { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  #aids button.on { background: #12392c; border-color: var(--tonic); color: var(--tonic); }
   .mel .rest { color: var(--dim); }
   .sheetline { display: flex; flex-wrap: wrap; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
   .mel { display: flex; flex-direction: column; align-items: center; min-width: 34px; padding: 2px 3px; border-radius: 8px; }
@@ -487,6 +490,13 @@
     <button id="progFwd" title="Skip ahead one chord (↓)">▶</button>
     <label class="toggle songkeyslbl" title="Play the song's sections freely: every chord plays from its own root key. Chords that share a root take turns in song order"><input type="checkbox" id="songKeys"> Song keys</label>
     <label class="toggle sloppylbl" title="Any chord key on the next chord's root plays that exact chord from the progression"><input type="checkbox" id="sloppy"> Sloppy mode</label>
+  </div>
+  <div id="aids">
+    <span class="aidlbl">Practice</span>
+    <button data-aid="listen" data-label="Listen" title="The app plays the melody and the chords from this section on. Click again to stop">▶ Listen</button>
+    <button data-aid="melody" data-label="I play the melody" title="The app plays the chords in time, you play the melody">▶ I play the melody</button>
+    <button data-aid="chords" data-label="I play the chords" title="The app plays the melody in time, you play the chords">▶ I play the chords</button>
+    <label class="toggle" title="Stay in this section instead of going on to the next one"><input type="checkbox" id="aidRepeat"> Repeat this section</label>
   </div>
   <div class="formrow">
     <label for="formPreset" title="Play the progression as a song: repeats, key changes and a bridge, then back to the top">Song form</label>
@@ -1213,6 +1223,46 @@ function timedStart(tt) {
 function beatStartAt(tt, at) { // the beat comes in with the song at this place
   const from = mod(at - tt.pickup, beatsPerBar()); beatStart(from, at - from + beatsPerBar() - tt.pickup, at);
 }
+// ---- Practice help: the app plays one hand or both, in time with the beat ----
+// mode: "" you play both hands, "melody" you play the melody, "chords" you play the chords, "listen" the app plays both
+const aid = { mode: "", repeat: false, span: null, run: 0, chord: [], mel: [] };
+const nextSection = n => aid.repeat ? songSec : (songSec + 1) % n;
+function aidSpan(tt) { const ev = tt.ev.filter(t => t.s === songSec), z = ev[ev.length - 1]; return { a: ev[0].t0, b: z.t0 + z.beats }; }
+function timedPlace(tt, bar, step) { // where in the song this 16th of the beat is, or p = -1 in the count-in
+  const at = bar * beatsPerBar() + step / 4 + guide.off - (beatsPerBar() - tt.pickup), sp = aid.repeat && aid.span;
+  return { at, p: at < guide.from - 1e-6 ? -1 : sp ? sp.a + mod(at - sp.a, sp.b - sp.a) : mod(at, tt.len) };
+}
+function aidSend(part, notes, vel) { // the app's own notes: not recorded, and your pedal doesn't hold them
+  loopPlaying = true;
+  aid[part].forEach(n => outOff(n, true)); aid[part] = notes; notes.forEach(n => outOn(n, vel));
+  loopPlaying = false;
+}
+function aidOff() { aid.run++; aidSend("chord", []); aidSend("mel", []); }
+function aidStep(bar, step, t) { // called a little ahead of time for every 16th of the beat
+  if (!aid.mode) return;
+  const tt = timedTune(); if (!tt) return;
+  const { p } = timedPlace(tt, bar, step), e = p < 0 ? null : tt.ev.find(x => Math.abs(x.t0 - p) < 1e-6); if (!e) return;
+  const run = aid.run, chord = e.c >= 0 ? songSections()[e.s].chords[e.c] : null;
+  setTimeout(() => {
+    if (run !== aid.run || !beat.running) return;
+    if (chord && aid.mode !== "chords") { aidSend("chord", voice(chord, 55), 64); shownChord = chord; }
+    if (!e.hold && aid.mode !== "melody") aidSend("mel", e.real ? [e.n] : [], 92);
+    render();
+  }, Math.max(0, (t - ctx.currentTime) * 1000));
+}
+function aidButton(mode) {
+  initAudio();
+  if (aid.mode === mode) { beatStop(); return render(); }
+  if (!timedTune()) return toast("Pick a beat that fits this song first (3/4 for a waltz)");
+  aidOff(); aid.mode = mode;
+  if (!beat.running) beatStart(); // a bar of count-in, then the section on screen
+  render();
+}
+function aidRepeat(on) {
+  const tt = timedTune(); aid.repeat = on;
+  if (tt && beat.running) { aid.span = aidSpan(tt); if (guide.p >= 0) { guide.off += guide.p - guide.at; guide.from = Math.min(guide.from, guide.p); guide.at = guide.p; } }
+  render();
+}
 function guideNow(song) {
   const notes = song && S.tune ? tuneNotes(song.sec) : []; if (!notes.length) return null;
   if (beat.running && timedTune()) return { ...guide, chord: guide.chord < 0 ? 0 : guide.chord, due: guide.chord >= 0 };
@@ -1223,21 +1273,21 @@ function guideNow(song) {
 }
 function guideTick(pos) { // called on every 16th of the beat
   const tt = timedTune(); if (!tt) return;
-  const at = pos.bar * beatsPerBar() + pos.step / 4 + guide.off - (beatsPerBar() - tt.pickup), p = mod(at, tt.len), ev = tt.ev;
-  const e = at < guide.from - 1e-6 ? -1 : ev.findIndex(t => p < t.t0 + t.beats - 1e-6), t = ev[e];
+  const { at, p } = timedPlace(tt, pos.bar, pos.step), ev = tt.ev; guide.at = at; guide.p = p;
+  const e = p < 0 ? -1 : ev.findIndex(t => p < t.t0 + t.beats - 1e-6), t = ev[e];
   if (t && t.s !== songSec) { songReset(); songSec = t.s; }
   // A short gap before the next note, so the same note twice blinks twice
   const tail = t && p >= t.t0 + t.beats - 0.25 - 1e-6 && !(ev[e + 1] && ev[e + 1].hold);
   guide.note = t && !tail ? t.k : -1;
   const mine = ev.filter(x => x.s === songSec && x.real), next = t ? mine.find(x => x.t0 > p + 1e-6) : mine[0];
-  guide.soon = next ? next.k : t && ev[0].s === songSec && ev[ev.length - 1].s === songSec && mine.length ? mine[0].k : -1;
+  guide.soon = next ? next.k : t && (aid.repeat || (ev[0].s === songSec && ev[ev.length - 1].s === songSec)) && mine.length ? mine[0].k : -1;
   const c = !t ? -1 : t.bar ? t.now : at >= tt.len ? ev[ev.length - 1].now : -1; // the pickup of the next time round: still the last chord
   if (c >= 0 && c !== guide.chord) songStep = c;
   guide.chord = c;
   const id = [songSec, guide.note, guide.soon, c].join(); if (id !== guide.id) { guide.id = id; render(); }
 }
 function sectionDone() { // on to the next section (after the last one, the first)
-  const n = songSections().length, only = chordsOnly; songSec = (songSec + 1) % n; songReset(); chordsOnly = only;
+  const n = songSections().length, only = chordsOnly; songSec = nextSection(n); songReset(); chordsOnly = only;
 }
 function tunePlayed(note) { // a melody key: the right note puts its light out and lights the next one
   const song = songNow(); if (!song || !S.tune || (beat.running && timedTune())) return;
@@ -1245,7 +1295,7 @@ function tunePlayed(note) { // a melody key: the right note puts its light out a
   let notes = tuneNotes(song.sec), hit = i => i < notes.length && mod(notes[i].n, 12) === pc;
   let a = tuneReal(notes, tuneAt);
   if (!one && a >= notes.length) { // no melody left here: is it the start of the next section?
-    const next = tuneNotes(song.secs[(songSec + 1) % song.secs.length]), f = tuneReal(next, 0);
+    const next = tuneNotes(song.secs[nextSection(song.secs.length)]), f = tuneReal(next, 0);
     if (again || f >= next.length || mod(next[f].n, 12) !== pc) return;
     sectionDone(); melLast = note; notes = next; a = f;
   }
@@ -1322,13 +1372,13 @@ function songKeyFor(rootPc) { // the key to point at: the nearest one to where t
 }
 function songRestart() { // with the beat running, the song starts again after a bar of count-in
   progPos = 0; songReset();
-  if (beat.running && timedTune()) { beatStop(); beatStart(); }
+  if (beat.running && timedTune()) { beatStop(true); beatStart(); }
   render();
 }
 function setSection(i) {
   const n = songSections().length; if (!n) return;
   songSec = Math.max(0, Math.min(n - 1, i)); songReset();
-  if (beat.running && timedTune()) { beatStop(); beatStart(); } // a bar of count-in, then this section
+  if (beat.running && timedTune()) { beatStop(true); beatStart(); } // a bar of count-in, then this section
   render();
 }
 
@@ -1731,7 +1781,7 @@ function keyDown(note, vel) {
   if (song && !songUpper(note)) {
     // The section's last chord is played and this is the next section's first: go on
     if (S.tune && song.secs.length > 1 && songLast === song.sec.chords.length - 1 && !(beat.running && timedTune())) {
-      const to = song.secs[(songSec + 1) % song.secs.length].chords[0];
+      const to = song.secs[nextSection(song.secs.length)].chords[0];
       if (mod(note, 12) === to.rootPc && to.rootPc !== song.sec.chords[songLast].rootPc) { sectionDone(); Object.assign(song, songNow()); }
     }
     let i = songFind(note, song.sec.chords);
@@ -2075,6 +2125,8 @@ function setup() {
   $("progBack").onclick = () => stepProg(-1);
   $("progFwd").onclick = () => stepProg(1);
   $("progRestart").onclick = songRestart;
+  $("aids").onclick = e => { const b = e.target.closest("[data-aid]"); if (b) aidButton(b.dataset.aid); };
+  $("aidRepeat").onchange = e => aidRepeat(e.target.checked);
   $("loopRec").onclick = loopRecButton;
   $("loopPlay").onclick = () => { initAudio(); loop.state === "play" ? (loopStop(), loopUI()) : loopPlay(); };
   $("loopClear").onclick = loopClear;
@@ -2410,7 +2462,9 @@ function render() {
   renderFormBar(steps, curStep);
   const g = guideNow(song);
   document.body.classList.toggle("hastune", !!g);
-  const over = g && g.chord < 0, nextSec = song && (over ? song.secs[(songSec + 1) % song.secs.length] : song.sec), nextChord = song && nextSec.chords[over ? 0 : g ? g.chord : songStep];
+  document.querySelectorAll("#aids [data-aid]").forEach(b => { const on = aid.mode === b.dataset.aid; b.classList.toggle("on", on); b.textContent = (on ? "■ " : "▶ ") + b.dataset.label; });
+  $("aidRepeat").checked = aid.repeat; $("aidRepeat").parentNode.style.display = song && song.secs.length > 1 ? "" : "none";
+  const over = g && g.chord < 0, nextSec = song && (over ? song.secs[nextSection(song.secs.length)] : song.sec), nextChord = song && nextSec.chords[over ? 0 : g ? g.chord : songStep];
   const ringing = [...held.values()].some(h => h.chord);
   $("progStrip").innerHTML = (song ? song.secs.map((s, i) => `<button class="secbtn${i === songSec ? " on" : ""}" data-sec="${i}">${esc(s.name)}</button>`).join("") +
     `<span class="secgap"></span>` + song.sec.chords.map((c, i) =>
@@ -2442,7 +2496,7 @@ function render() {
       `<button class="usekey" data-k="${mism.k}" data-sc="${mism.sc}">Use ${KEYS[mism.k]} (keep chords)</button><br>` : "") +
     (melodyOver ? `<span class="press" style="color:var(--accent)">🎵 Melody over is on: keys play single notes</span><br>` : "") + `<b>${KEYS[S.key]} ${SCALES[S.scale].name}</b>` +
     (want ? `${following() && beat.running ? "This bar" : "Up next"}: <b>${want.chord.name}</b>${S.inst === "horn" ? (S.windChords === "fingers" ? `<span class="press">Finger ${SHARP[fingerFor(want.chord)]}</span>` : S.windChords === "off" ? "" : `<span class="press">Blow ${rootLabel(want.chord)}</span>`) : `<span class="press">Press ${pressTxt}</span>${playsFromKeys(want.chord) ? noReach : " (turn on Sloppy mode or Chord lock)"}`}<br>${after ? "then " + after.chord.name : ""}`
-      : song ? `${esc(nextSec.name)}, up next: <b>${esc(nextChord.name)}</b><span class="press">Press ${rootLabel(nextChord)}</span>${S.songMel ? `<br>${S.upperMode === "free" ? "Single notes" : "Melody"} from ${noteName(S.split)} up` : ""}`
+      : song ? `${esc(nextSec.name)}, up next: <b>${esc(nextChord.name)}</b><span class="press">${{ melody: "The app plays the chords", listen: "Listening" }[aid.mode] || "Press " + rootLabel(nextChord)}</span>${S.songMel ? `<br>${S.upperMode === "free" ? "Single notes" : "Melody"} from ${noteName(S.split)} up` : ""}`
       : next.length ? "Try next: " + next.map(d => chords[d].name).join(" · ") : "Play a chord to see what fits next") +
     (windNote != null ? `<br>Aerophone: <b>${noteName(windNote)}</b>` : "") +
     (bassNotes().length ? `<br>${S.bassSound === "piano" ? "Left hand" : "Bass"}: ${bassNotes().map(noteName).join(" ")}` : "");
@@ -2453,9 +2507,9 @@ function render() {
   const zone = n => song ? slotOf(n) >= 0 : chordZone(n);
   const keys = [...document.querySelectorAll("#kb [data-n]")].map(el => +el.dataset.n);
   const cands = keys.filter(zone).filter(n => mod(n, 12) === target);
-  const best = song ? (melodyOver ? null : g && g.chord < 0 ? null : songKeyFor(song.sec.chords[g ? g.chord : songStep].rootPc)) : target < 0 ? null : nextKeyFor(target);
+  const best = song ? (melodyOver || aid.mode === "melody" ? null : g && g.chord < 0 ? null : songKeyFor(song.sec.chords[g ? g.chord : songStep].rootPc)) : target < 0 ? null : nextKeyFor(target);
   // The melody note's key: lit when it's time, outlined just before
-  const mel = g && !melodyOver ? tuneNotes(song.sec) : [], melNow = mel[g && g.note] ? mel[g.note].n : -1, melSoon = mel[g && g.soon] ? mel[g.soon].n : -1;
+  const mel = g && !melodyOver && aid.mode !== "chords" ? tuneNotes(song.sec) : [], melNow = mel[g && g.note] ? mel[g.note].n : -1, melSoon = mel[g && g.soon] ? mel[g.soon].n : -1;
   document.querySelectorAll("#kb [data-n]").forEach(el => {
     const n = +el.dataset.n;
     el.classList.toggle("mtarget", n === melNow && songUpper(n));
@@ -2594,7 +2648,7 @@ function scheduleStep(step, bar, t) {
     const c = pat && pat[step];
     if (c && LEVEL[c]) hit(inst, t, LEVEL[c]);
   }
-  beat.ui.push({ t, step, bar });
+  beat.ui.push({ t, step, bar }); aidStep(bar, step, t);
   if (S.follow && S.follow !== "play") {
     const per = +S.follow, half = step === n / 2 && per === 0.5;
     if ((step === 0 && bar > 0 && (per !== 2 || bar % 2 === 0)) || half) {
@@ -2631,12 +2685,13 @@ function beatStart(from = 0, songOff = null, songFrom = 0) {
   beat.running = true; beat.step = Math.round(from * 4); beat.bar = 0; beat.ui = [];
   const tt = timedTune();
   if (tt && songOff == null) { const at = timedStart(tt).chord; songOff = at - tt.pickup; songFrom = at <= tt.pickup ? 0 : at; }
-  Object.assign(guide, { off: songOff || 0, from: songFrom, note: -1, soon: -1, chord: -1, id: "" }); if (tt) songReset();
+  Object.assign(guide, { off: songOff || 0, from: songFrom, note: -1, soon: -1, chord: -1, id: "", at: 0, p: -1 }); if (tt) { aid.span = aidSpan(tt); songReset(); }
   beat.next = ctx.currentTime + 0.03;
   beatTick(); beat.timer = setInterval(beatTick, 25);
   showBeat();
 }
-function beatStop() {
+function beatStop(keep) { // keep: starting again right away, so the practice help stays on
+  aidOff(); if (keep !== true) aid.mode = "";
   if (beat.running && timedTune()) { songReset(); setTimeout(render); }
   clearInterval(beat.timer); beat.running = false; beat.armed = false; beat.ui = [];
   if (beat.openHat) { try { beat.openHat.stop(); } catch {} beat.openHat = null; }
@@ -2676,6 +2731,7 @@ const songOf = () => Object.fromEntries(SONG_FIELDS.map(f => [f, S[f]]));
 const current = () => S.setlist[S.song];
 function loadSong(i) {
   const song = S.setlist[i]; if (!song) return;
+  aidOff(); aid.mode = ""; aid.repeat = false; // practice help belongs to the song it was started for
   S.song = i; progPos = songSec = 0; songReset();
   SONG_FIELDS.forEach(f => S[f] = f in song ? song[f] : DEFAULTS[f]);
   if (loop.state === "rec") { loop.state = "empty"; loop.events = []; }
